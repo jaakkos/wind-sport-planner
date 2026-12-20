@@ -3,7 +3,7 @@
  * Prisma 7+ requires a current Node.js (see package.json engines and prisma.io system requirements).
  * Wrong versions used to fail obscurely during `prisma generate` (ERR_REQUIRE_ESM / zeptomatch).
  */
-const required = [22, 12, 0];
+const required = [26, 0, 0];
 const cur = process.version
   .replace(/^v/, "")
   .split(".")
