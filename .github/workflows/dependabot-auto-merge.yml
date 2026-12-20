@@ -1,40 +1,75 @@
-# Queue Dependabot PRs to merge automatically once all required checks are green.
+# Merge Dependabot PRs automatically once the CI workflow has passed on them.
 #
-# Manual setup in GitHub (required):
-# 1. Settings → General → Pull requests → enable **Allow auto-merge**.
-# 2. Settings → Branches → edit protection for `main` → **Require status checks to pass**
-#    → add the check named **Lint, test & build** (see `ci.yml` job `name`).
-# 3. Dependabot: Settings → Code security → enable **Dependabot version updates**
-#    (dependabot.yml) and **Dependabot security updates** as you prefer.
+# Runs after every completed `CI` run (workflow_run), so the merge only happens
+# after "Lint, test & build" (lint, Knip, Vitest, build, Playwright) succeeded on
+# the exact commit being merged. This does not rely on branch protection or
+# GitHub's "auto-merge" setting, which previously let PRs merge before CI ended.
 #
-# This workflow only calls `gh pr merge --auto`; GitHub performs the merge after CI
-# (and any other required checks) succeed. Major semver bumps are skipped so you can
-# review breaking dependency updates by hand (remove that condition to allow majors).
+# Guards:
+# - CI concluded `success` for a `pull_request` event triggered by dependabot[bot]
+#   (a human pushing to a Dependabot branch changes the actor, so it is skipped).
+# - The PR is still open, authored by dependabot[bot], from this repository, and
+#   its head is still the commit CI tested (`sha` on the merge call enforces it).
+# - Semver-major updates are skipped so breaking bumps get a manual review
+#   (Dependabot records `update-type` for every dependency in the commit message).
+#   An update with no recorded `update-type` is also skipped.
+#
+# Recommended (optional) in GitHub: Settings → Branches → protect `main` and
+# require the **Lint, test & build** check, as a second line of defence.
 
 name: Dependabot auto-merge
 
 on:
-  pull_request:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
 permissions:
   contents: write
   pull-requests: write
 
-jobs:
-  enable-auto-merge:
-    name: Queue merge when checks pass
-    runs-on: [self-hosted, linux, vamelivo]
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
-    steps:
-      - name: Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
 
-      - name: Enable auto-merge (not for semver-major)
-        if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+jobs:
+  merge:
+    name: Merge when CI passed
+    runs-on: [self-hosted, linux, vamelivo]
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    steps:
+      - name: Merge Dependabot PR (not for semver-major)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --auto --squash
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+
+          pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$HEAD_BRANCH" \
+            --jq "[.[] | select(.user.login == \"dependabot[bot]\" and .head.sha == \"$HEAD_SHA\")][0].number // empty")
+          if [ -z "$pr" ]; then
+            echo "No open Dependabot PR at $HEAD_SHA on $HEAD_BRANCH; nothing to do."
+            exit 0
+          fi
+
+          message=$(gh api "repos/$REPO/commits/$HEAD_SHA" --jq '.commit.message')
+          if ! grep -q 'update-type: version-update:semver-' <<<"$message"; then
+            echo "PR #$pr: no update-type in commit metadata; leaving for manual review."
+            exit 0
+          fi
+          if grep -q 'update-type: version-update:semver-major' <<<"$message"; then
+            echo "PR #$pr: includes a semver-major update; leaving for manual review."
+            exit 0
+          fi
+
+          echo "PR #$pr: CI passed on $HEAD_SHA; merging."
+          gh api -X PUT "repos/$REPO/pulls/$pr/merge" \
+            -f merge_method=squash \
+            -f sha="$HEAD_SHA" \
+            --jq '.message'
