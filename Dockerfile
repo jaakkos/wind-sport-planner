@@ -2,6 +2,7 @@
 # Build: docker buildx build --builder vamelivo -t ghcr.io/jaakkos/wind-sport-planner:<sha> .
 # Runtime: DATABASE_URL + Auth/Resend env; entrypoint runs prisma migrate then Next standalone.
 
+# Keep the Node version in step with mise.toml.
 FROM node:26.14.0-bookworm-slim AS deps
 WORKDIR /app
 RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl ca-certificates \

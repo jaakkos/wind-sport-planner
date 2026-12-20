@@ -19,6 +19,6 @@ if (!ok) {
   console.error(
     `[fjelllift] Node.js >= ${ra}.${rb}.${rc} is required (Prisma 7 / project engines). Current: ${process.version}`,
   );
-  console.error("Use the version in .nvmrc (e.g. nvm use, fnm use, mise use).");
+  console.error("Use the version in mise.toml (run `mise install` in the repo).");
   process.exit(1);
 }
