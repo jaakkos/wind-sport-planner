@@ -33,7 +33,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## Environment & configuration
 
-- **Node.js 26+** (Prisma 7 and tooling; repo pins **26.14** — use **`.nvmrc`** with `nvm use` / `fnm use`, and keep the `Dockerfile` base images and CI `node-version` in step).
+- **Node.js 26+** (Prisma 7 and tooling; repo pins **26.14** in **`mise.toml`** — run `mise install` (CI installs Node from the same file via `jdx/mise-action`), and keep the `Dockerfile` base images in step).
 - **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 8** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7. **`npm ci`** respects this file (CI and Coolify).
 - Copy **`.env.example`** → **`.env`** (and optionally **`.env.local`**). Never commit real secrets; keep them in env files or the host’s secret store.
 - **`AUTH_SECRET`**: long random string (see `.env.example`). **`AUTH_URL`**: canonical public URL with no trailing slash; wrong values break magic links and `new URL(...)` usage (see comments in `.env.example` and `src/auth.ts`).
