@@ -10,7 +10,7 @@ Next.js app for kite skiing and kite surfing: **magic-link email auth** (Auth.js
 
 ## Prerequisites
 
-- Node.js **26+** (LTS line; repo pins **26.14** in **`mise.toml`** (used by CI) and the production `Dockerfile`; run `mise install` in the repo)
+- Node.js **26+** (LTS line; repo pins **26.15** in **`mise.toml`** (used by CI) and the production `Dockerfile`; run `mise install` in the repo)
 - Docker Desktop (for local Postgres + Mailpit)
 
 ## Local setup
