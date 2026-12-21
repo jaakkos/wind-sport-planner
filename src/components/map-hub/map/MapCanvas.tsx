@@ -13,6 +13,9 @@ import { MapHubLayers } from "@/components/map-hub/map/MapHubLayers";
 import { MapHubMarkers } from "@/components/map-hub/map/MapHubMarkers";
 import type { MapLayerTogglesState } from "@/lib/map/mapLayerToggles";
 import type { WindPickPreview } from "@/lib/map/interactionLayers";
+import { configureMaplibreWorker } from "@/lib/map/maplibreWorker";
+
+configureMaplibreWorker();
 
 type MapMode = "browse" | "draw" | "pickWind";
 
