@@ -42,34 +42,50 @@ jobs:
       github.event.workflow_run.actor.login == 'dependabot[bot]' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     steps:
+      # Uses actions/github-script instead of the gh CLI: the self-hosted runner
+      # does not have gh installed.
       - name: Merge Dependabot PR (not for semver-major)
+        uses: actions/github-script@v9
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
-        run: |
-          set -euo pipefail
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const headSha = process.env.HEAD_SHA;
+            const headBranch = process.env.HEAD_BRANCH;
 
-          pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$HEAD_BRANCH" \
-            --jq "[.[] | select(.user.login == \"dependabot[bot]\" and .head.sha == \"$HEAD_SHA\")][0].number // empty")
-          if [ -z "$pr" ]; then
-            echo "No open Dependabot PR at $HEAD_SHA on $HEAD_BRANCH; nothing to do."
-            exit 0
-          fi
+            const { data: pulls } = await github.rest.pulls.list({
+              owner,
+              repo,
+              state: "open",
+              head: `${owner}:${headBranch}`,
+            });
+            const pr = pulls.find(
+              (p) => p.user?.login === "dependabot[bot]" && p.head.sha === headSha,
+            );
+            if (!pr) {
+              core.info(`No open Dependabot PR at ${headSha} on ${headBranch}; nothing to do.`);
+              return;
+            }
 
-          message=$(gh api "repos/$REPO/commits/$HEAD_SHA" --jq '.commit.message')
-          if ! grep -q 'update-type: version-update:semver-' <<<"$message"; then
-            echo "PR #$pr: no update-type in commit metadata; leaving for manual review."
-            exit 0
-          fi
-          if grep -q 'update-type: version-update:semver-major' <<<"$message"; then
-            echo "PR #$pr: includes a semver-major update; leaving for manual review."
-            exit 0
-          fi
+            const { data: commit } = await github.rest.repos.getCommit({ owner, repo, ref: headSha });
+            const message = commit.commit.message;
+            if (!message.includes("update-type: version-update:semver-")) {
+              core.info(`PR #${pr.number}: no update-type in commit metadata; leaving for manual review.`);
+              return;
+            }
+            if (message.includes("update-type: version-update:semver-major")) {
+              core.info(`PR #${pr.number}: includes a semver-major update; leaving for manual review.`);
+              return;
+            }
 
-          echo "PR #$pr: CI passed on $HEAD_SHA; merging."
-          gh api -X PUT "repos/$REPO/pulls/$pr/merge" \
-            -f merge_method=squash \
-            -f sha="$HEAD_SHA" \
-            --jq '.message'
+            core.info(`PR #${pr.number}: CI passed on ${headSha}; merging.`);
+            const { data: result } = await github.rest.pulls.merge({
+              owner,
+              repo,
+              pull_number: pr.number,
+              merge_method: "squash",
+              sha: headSha,
+            });
+            core.info(result.message);
