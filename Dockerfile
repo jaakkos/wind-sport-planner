@@ -1,4 +1,4 @@
-# Multi-stage production image for Coolify (GHCR SHA tags).
+# Multi-stage production image (GHCR SHA tags; deployed by Flux on k3s, see docs/deploy.md).
 # Build: docker buildx build --builder vamelivo -t ghcr.io/jaakkos/wind-sport-planner:<sha> .
 # Runtime: DATABASE_URL + Auth/Resend env; entrypoint runs prisma migrate then Next standalone.
 
@@ -33,7 +33,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-# curl/wget required for Coolify Docker Image healthchecks; dotenv local for prisma.config.ts
+# curl for ad-hoc in-container health checks; dotenv local for prisma.config.ts
 RUN apt-get update -qq && apt-get install -y --no-install-recommends openssl ca-certificates curl \
   && rm -rf /var/lib/apt/lists/* \
   && addgroup --system --gid 1001 nodejs \

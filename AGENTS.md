@@ -16,7 +16,7 @@
 
 ## What this repo is
 
-Next.js app: magic-link auth (Auth.js), PostgreSQL + PostGIS (Prisma), MapLibre map, Open-Meteo weather, practice areas and session logging. Production is **Coolify** — [`README.md`](README.md) and [`docs/deploy-coolify.md`](docs/deploy-coolify.md) (app **`fjelllift`**, public **https://fjelllift.com**).
+Next.js app: magic-link auth (Auth.js), PostgreSQL + PostGIS (Prisma), MapLibre map, Open-Meteo weather, practice areas and session logging. Production is **Flux on the tyomies k3s cluster** (manifests in `jaakkos/tyomies-deploy` `apps/fjelllift/`) — [`README.md`](README.md) and [`docs/deploy.md`](docs/deploy.md) (public **https://fjelllift.com**).
 
 ## Next.js
 
@@ -34,10 +34,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Environment & configuration
 
 - **Node.js 26+** (Prisma 7 and tooling; repo pins **26.14** in **`mise.toml`** — run `mise install` (CI installs Node from the same file via `jdx/mise-action`), and keep the `Dockerfile` base images in step).
-- **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 8** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7. **`npm ci`** respects this file (CI and Coolify).
+- **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 8** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7. **`npm ci`** respects this file (CI and the Docker build).
 - Copy **`.env.example`** → **`.env`** (and optionally **`.env.local`**). Never commit real secrets; keep them in env files or the host’s secret store.
 - **`AUTH_SECRET`**: long random string (see `.env.example`). **`AUTH_URL`**: canonical public URL with no trailing slash; wrong values break magic links and `new URL(...)` usage (see comments in `.env.example` and `src/auth.ts`).
-- **Email**: local dev uses **Mailpit** (Docker) via `EMAIL_SERVER_*` when **`RESEND_API_KEY`** is unset; production (Coolify) uses platform SMTP (`EMAIL_SERVER_*`, `EMAIL_FROM`). Do not set `RESEND_API_KEY` in production.
+- **Email**: local dev uses **Mailpit** (Docker) via `EMAIL_SERVER_*` when **`RESEND_API_KEY`** is unset; production uses platform SMTP (`EMAIL_SERVER_*`, `EMAIL_FROM`). Do not set `RESEND_API_KEY` in production.
 - Optional: **`NEXT_PUBLIC_MAPTILER_API_KEY`** for MapTiler basemap, **`NEXT_PUBLIC_*`** legal contact vars on `/privacy`.
 
 ## Local services (Docker)
@@ -93,12 +93,12 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 
 - Edit **`prisma/schema.prisma`**; create migrations with **`npm run db:dev`** (or equivalent `prisma migrate dev`). Commit migration SQL under **`prisma/migrations/`**.
 - Client output is **`src/generated/prisma`** (`generator output` in schema). **`postinstall`** runs **`prisma generate`**; **`npm run build`** also generates. Do not commit hand-edits inside `src/generated/prisma`.
-- Production applies migrations in Coolify **pre-deploy** (`npx prisma migrate deploy` — see [`docs/deploy-coolify.md`](docs/deploy-coolify.md)) — avoid workflows that only migrate locally.
+- Production applies migrations at container start (`docker-entrypoint.sh` runs `prisma migrate deploy` — see [`docs/deploy.md`](docs/deploy.md)) — avoid workflows that only migrate locally. Keep migrations expand/contract so rolling back to an older SHA still boots.
 
 ## CI and deploy gate
 
 - **[`.github/workflows/ci.yml`](.github/workflows/ci.yml)** on push/PR to `main`/`master`: `npm ci` → Prisma migrate against service Postgres → lint → Vitest with coverage → production build → Playwright.
-- Keep **CI green** before deploying `main` on Coolify ([`docs/deploy-coolify.md`](docs/deploy-coolify.md)).
+- Green pushes to `main` publish `ghcr.io/jaakkos/wind-sport-planner:<sha>` but **do not deploy**. Production deploys only via the manual **Deploy production** workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which moves the `:production` tag that Flux follows ([`docs/deploy.md`](docs/deploy.md)).
 
 ## API, auth, and server boundaries
 
@@ -124,15 +124,15 @@ The codebase has been deliberately reshaped around a few patterns; keep new work
 - Map UI: **MapLibre** / **react-map-gl**, heavy UI in **`src/components/`** (e.g. map hub). Styles/helpers in **`src/lib/map/`**.
 - Weather: **`src/lib/weather/`** (router, Met.no, Open-Meteo). Keep provider boundaries clear when adding sources or debug flags.
 
-## Debugging production / Coolify deployments
+## Debugging production deployments
 
 When a deploy fails or the app errors in prod:
 
-1. **Coolify UI** (WireGuard) — `http://10.20.0.10:8000` → project **fjelllift** → deployment logs / runtime logs.
-2. **SSH** (via infra jump) — `docker logs` on the app container / `coolify-proxy` for Traefik/ACME.
-3. **API** — `COOLIFY_TOKEN` from 1Password `vamelivo-infra Coolify API token`; see vamelivo-infra `docs/runbooks/coolify.md`.
+1. **Deploy workflow** — the **Deploy production** run summary shows which SHA `:production` now points at.
+2. **Flux** — `flux get images policy fjelllift` / `flux get image update fjelllift` (did automation pick up the digest and commit it to `tyomies-deploy`?), then `flux get kustomizations fjelllift`.
+3. **Pods** — `kubectl -n fjelllift get pods`, `kubectl -n fjelllift logs deploy/fjelllift` (migrate + Next output), `kubectl -n fjelllift describe pod …` for pull/probe failures. Cluster access goes through WireGuard; see vamelivo-infra `docs/runbooks/flux-apps.md`.
 
-Do not paste Coolify/API tokens or DB passwords into source files, `AGENTS.md`, or commit messages.
+Do not paste cluster credentials, SOPS keys, or DB passwords into source files, `AGENTS.md`, or commit messages.
 
 ## Cursor Cloud specific instructions
 

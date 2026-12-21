@@ -6,7 +6,7 @@ import prisma from "@/lib/prisma";
 
 /**
  * Magic links and OAuth callbacks use AUTH_URL as the site origin.
- * Production (Coolify): set AUTH_URL to https://fjelllift.com (no trailing slash).
+ * Production: set AUTH_URL to https://fjelllift.com (no trailing slash).
  */
 
 const resendKey = process.env.RESEND_API_KEY?.trim();

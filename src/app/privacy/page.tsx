@@ -128,7 +128,7 @@ export default function PrivacyPage() {
             <p>Depending on configuration, data may be processed by:</p>
             <ul className="list-inside list-disc space-y-1 text-zinc-700">
               <li>
-                <strong>Hosting &amp; database</strong> (e.g. Coolify / VPS, Vercel, Fly, AWS, etc.)
+                <strong>Hosting &amp; database</strong> (e.g. a VPS or Kubernetes host, Vercel, Fly, AWS, etc.)
                 storing the application and PostgreSQL.
               </li>
               <li>

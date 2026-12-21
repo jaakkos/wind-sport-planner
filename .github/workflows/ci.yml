@@ -1,5 +1,5 @@
 # CI: lint, DB migrate, Vitest (with coverage), production build, Playwright E2E.
-# Production: Coolify (see docs/deploy-coolify.md) — keep CI green before deploying main.
+# Production: Flux on k3s (see docs/deploy.md). Deploys are manual: .github/workflows/deploy.yml.
 
 name: CI
 
@@ -102,7 +102,7 @@ jobs:
           path: playwright-report/
           if-no-files-found: ignore
 
-  # Phase 8 hybrid: publish immutable SHA image; Coolify cutover stays gated (no trigger here).
+  # Publish immutable SHA image (+ :main). Never moves :production — deploy is manual (deploy.yml).
   publish:
     name: Publish GHCR image
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
