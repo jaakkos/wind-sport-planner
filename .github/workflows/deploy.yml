@@ -33,17 +33,23 @@ jobs:
     timeout-minutes: 10
     environment: production
     steps:
+      # Uses actions/github-script instead of the gh CLI: the self-hosted runner
+      # image has no gh installed.
       - name: Resolve SHA
         id: sha
+        uses: actions/github-script@v9
         env:
-          GH_TOKEN: ${{ github.token }}
           INPUT_SHA: ${{ inputs.sha }}
-        run: |
-          set -euo pipefail
-          ref="${INPUT_SHA:-main}"
-          sha="$(gh api "repos/${{ github.repository }}/commits/${ref}" --jq .sha)"
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          echo "Deploying ${sha}"
+        with:
+          script: |
+            const ref = process.env.INPUT_SHA || "main";
+            const { data } = await github.rest.repos.getCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref,
+            });
+            core.setOutput("sha", data.sha);
+            core.info(`Deploying ${data.sha}`);
 
       - name: Log in to GHCR
         run: |
