@@ -65,15 +65,16 @@ The **Forecast time** slider (hourly, up to five days ahead from a fixed “anch
 - **`met_no`**: Locationforecast/2.0 across the European box (~43–83°N, 25°W–35°E). Uses `altitudeM` (Open-Meteo elevation) when available so terrain affects the response.
 - **`open_meteo`**: Global historical (archive API) and forecast (forecast API). The fallback when Met.no is out of region or returns nothing.
 
-## Deploy on Coolify
+## Deploy
 
-Production is **Coolify** (not Render). See [`docs/deploy-coolify.md`](./docs/deploy-coolify.md).
+Production runs on k3s via **Flux** ([`jaakkos/tyomies-deploy`](https://github.com/jaakkos/tyomies-deploy) `apps/fjelllift/`). See [`docs/deploy.md`](./docs/deploy.md).
 
 Summary:
 
-- Git: `main` of this repo → Coolify app **fjelllift**
-- PostGIS via Coolify; **`DATABASE_URL`**, **`AUTH_SECRET`**, **`AUTH_URL=https://fjelllift.com`**, **`EMAIL_SERVER_*`** / **`EMAIL_FROM`**
-- Build: `npm ci` → `npm run build`; pre-deploy: `npx prisma migrate deploy`; start: `npm start`
+- Green CI on `main` publishes `ghcr.io/jaakkos/wind-sport-planner:<sha>`; nothing deploys automatically.
+- To ship, run **Actions → Deploy production** (optionally with a SHA). It retags that image as `:production`; Flux picks it up and rolls the app within a few minutes.
+- Rollback: run Deploy production with the previous SHA.
+- PostGIS is a CloudNativePG cluster; migrations run at container start (`prisma migrate deploy`).
 - Public URL: **https://fjelllift.com**
 
 PostGIS and **citext** are created by the initial Prisma migration (`CREATE EXTENSION` in SQL).
@@ -137,7 +138,7 @@ Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on **push**
 
 Artifacts: **coverage** (HTML under `coverage/`), and **playwright-report** on E2E failure.
 
-**Deploy:** after green CI on `main`, trigger Coolify (UI or API). Details: [`docs/deploy-coolify.md`](./docs/deploy-coolify.md).
+**Deploy:** after green CI on `main`, run the **Deploy production** workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)). Details: [`docs/deploy.md`](./docs/deploy.md).
 
 ## Licence
 

@@ -1,0 +1,70 @@
+# Manual production deploy for fjelllift.com.
+#
+# Moves the `production` tag on ghcr.io/<repo> to an already published SHA
+# image (CI "Publish GHCR image" pushes `:<sha>` and `:main` for every green
+# push to main). Flux image automation in tyomies-deploy follows `:production`
+# and commits the new digest into apps/fjelllift, so a deploy needs no change
+# to the deploy repo by hand. Pushes to main never deploy on their own.
+#
+# Rollback: run this workflow again with the previous SHA.
+
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit SHA to deploy (full or short). Empty = current main.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-production-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Point :production at the image
+    runs-on: [self-hosted, linux, vamelivo]
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Resolve SHA
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          ref="${INPUT_SHA:-main}"
+          sha="$(gh api "repos/${{ github.repository }}/commits/${ref}" --jq .sha)"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "Deploying ${sha}"
+
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Retag image as production
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if ! docker buildx imagetools inspect "${IMAGE}:${SHA}" >/dev/null 2>&1; then
+            echo "::error::${IMAGE}:${SHA} does not exist. Only commits on main with green CI have a published image."
+            exit 1
+          fi
+          docker buildx imagetools create --tag "${IMAGE}:production" "${IMAGE}:${SHA}"
+          docker buildx imagetools inspect "${IMAGE}:production"
+          {
+            echo "### Deploy requested"
+            echo ""
+            echo "\`${IMAGE}:production\` → \`${SHA}\`"
+            echo ""
+            echo "Flux picks up the new digest within a few minutes and rolls fjelllift."
+          } >> "$GITHUB_STEP_SUMMARY"

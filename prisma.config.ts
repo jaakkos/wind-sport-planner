@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
-// Hosts (e.g. Coolify Nixpacks) often omit DATABASE_URL during `npm run build`
+// Docker builds (and some hosts) omit DATABASE_URL during `npm run build`
 // even though `prisma generate` never connects. Migrations and the running app
 // always use the real URL from the environment when it is set.
 const databaseUrl =
