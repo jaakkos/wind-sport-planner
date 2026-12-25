@@ -34,7 +34,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Environment & configuration
 
 - **Node.js 26+** (Prisma 7 and tooling; repo pins **26.15** in **`mise.toml`** — run `mise install` (CI installs Node from the same file via `jdx/mise-action`), and keep the `Dockerfile` base images in step).
-- **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 8** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7. **`npm ci`** respects this file (CI and the Docker build).
+- **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 10** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7 or 8. **`npm ci`** respects this file (CI and the Docker build).
 - Copy **`.env.example`** → **`.env`** (and optionally **`.env.local`**). Never commit real secrets; keep them in env files or the host’s secret store.
 - **`AUTH_SECRET`**: long random string (see `.env.example`). **`AUTH_URL`**: canonical public URL with no trailing slash; wrong values break magic links and `new URL(...)` usage (see comments in `.env.example` and `src/auth.ts`).
 - **Email**: local dev uses **Mailpit** (Docker) via `EMAIL_SERVER_*` when **`RESEND_API_KEY`** is unset; production uses platform SMTP (`EMAIL_SERVER_*`, `EMAIL_FROM`). Do not set `RESEND_API_KEY` in production.
