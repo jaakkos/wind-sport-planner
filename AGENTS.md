@@ -29,7 +29,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Code changes
 
 - Match existing patterns in the file you touch (imports, types, component style). Prefer small, focused diffs; no drive-by refactors or unrelated files.
-- Before finishing work that touches app or library code, run what CI runs: **`npm run lint`**, **`npm run test`**, **`npm run build`**. If you changed flows covered by E2E, run **`npm run test:e2e`** (needs local Postgres migrated and env configured; Playwright can start `next dev` itself).
+- Before finishing work that touches app or library code, run what CI runs: **`npm run lint`**, **`npm run typecheck`**, **`npm run test`**, **`npm run build`**. If you changed flows covered by E2E, run **`npm run test:e2e`** (needs local Postgres migrated and env configured; Playwright can start `next dev` itself).
 
 ## Environment & configuration
 
@@ -64,6 +64,7 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 ## TypeScript, ESLint, styling
 
 - **TypeScript**: `strict` mode; prefer explicit types at boundaries (API payloads, Prisma results you reshape).
+- **Two TypeScript versions, on purpose**: `npm run typecheck` uses **TypeScript 7** (installed as `@typescript/native`). The `typescript` package stays on **6.x** because typescript-eslint and `next build` load it, and typescript-eslint does not support 7 yet. Do not use bare `npx tsc`: both packages provide that command. When typescript-eslint supports 7, set `typescript` to `^7`, remove `@typescript/native`, change the script to plain `tsc`, and drop the `typescript` ignore in `.github/dependabot.yml`.
 - **ESLint**: flat config in **`eslint.config.mjs`** (`eslint-config-next` core-web-vitals + TypeScript + `eslint-plugin-react-hooks`). **`npm run lint`**. Generated client under `src/generated/prisma/**` is ignored — fix issues in `prisma/schema` or app code, not generated files.
 - **Hard rules (not warnings)**: `@typescript-eslint/no-unused-vars`, `@typescript-eslint/no-unused-expressions`, `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`. Prefix intentionally-unused parameters with `_`.
 - **Size caps (errors, application code only)**: `max-lines` 600 per file, `max-lines-per-function` 400. If a function is creeping toward the cap, extract a hook into `src/components/map-hub/hooks/` or a pure helper into `src/lib/` rather than raising the limit. Tests under `tests/**` and `e2e/**` are exempt from both caps.
@@ -78,6 +79,7 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 | `npm run build` | `prisma generate` + `next build --webpack` (keep `--webpack` unless you intentionally migrate the build) |
 | `npm run start` | Production server after build |
 | `npm run lint` | ESLint |
+| `npm run typecheck` | Generate Next route types, then type-check with TypeScript 7 |
 | `npm run db:migrate` / `npm run db:dev` | Prisma migrate deploy / dev migrate |
 | `npm run test` / `npm run test:watch` / `npm run test:coverage` | Vitest |
 | `npm run test:e2e` | Playwright (Chromium); `playwright:install` for browsers |
@@ -97,7 +99,7 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 
 ## CI and deploy gate
 
-- **[`.github/workflows/ci.yml`](.github/workflows/ci.yml)** on push/PR to `main`/`master`: `npm ci` → Prisma migrate against service Postgres → lint → Vitest with coverage → production build → Playwright.
+- **[`.github/workflows/ci.yml`](.github/workflows/ci.yml)** on push/PR to `main`/`master`: `npm ci` → Prisma migrate against service Postgres → lint → type check → Vitest with coverage → production build → Playwright.
 - Green pushes to `main` publish `ghcr.io/jaakkos/wind-sport-planner:<sha>` but **do not deploy**. Production deploys only via the manual **Deploy production** workflow ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)), which moves the `:production` tag that Flux follows ([`docs/deploy.md`](docs/deploy.md)).
 
 ## API, auth, and server boundaries
