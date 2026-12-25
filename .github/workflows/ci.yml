@@ -1,4 +1,4 @@
-# CI: lint, DB migrate, Vitest (with coverage), production build, Playwright E2E.
+# CI: DB migrate, lint, type check, Vitest (with coverage), production build, Playwright E2E.
 # Production: Flux on k3s (see docs/deploy.md). Deploys are manual: .github/workflows/deploy.yml.
 
 name: CI
@@ -70,6 +70,9 @@ jobs:
 
       - name: ESLint
         run: npm run lint
+
+      - name: Type check (TypeScript 7)
+        run: npm run typecheck
 
       - name: Knip (unused files / exports / dependencies)
         run: npm run audit:dead
