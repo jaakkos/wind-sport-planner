@@ -21,9 +21,13 @@ Next.js app: magic-link auth (Auth.js), PostgreSQL + PostGIS (Prisma), MapLibre 
 ## Next.js
 
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 ## Code changes
@@ -34,7 +38,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Environment & configuration
 
 - **Node.js 26+** (Prisma 7 and tooling; repo pins **26.15** in **`mise.toml`** — run `mise install` (CI installs Node from the same file via `jdx/mise-action`), and keep the `Dockerfile` base images in step).
-- **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 8** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7. **`npm ci`** respects this file (CI and the Docker build).
+- **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 10** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7 or 8. **`npm ci`** respects this file (CI and the Docker build).
 - Copy **`.env.example`** → **`.env`** (and optionally **`.env.local`**). Never commit real secrets; keep them in env files or the host’s secret store.
 - **`AUTH_SECRET`**: long random string (see `.env.example`). **`AUTH_URL`**: canonical public URL with no trailing slash; wrong values break magic links and `new URL(...)` usage (see comments in `.env.example` and `src/auth.ts`).
 - **Email**: local dev uses **Mailpit** (Docker) via `EMAIL_SERVER_*` when **`RESEND_API_KEY`** is unset; production uses platform SMTP (`EMAIL_SERVER_*`, `EMAIL_FROM`). Do not set `RESEND_API_KEY` in production.
@@ -174,3 +178,11 @@ Standard commands per `package.json` scripts — see the **npm scripts** table i
 ### E2E tests (Playwright)
 
 Require Chromium: `npm run playwright:install` (or `npx playwright install chromium --with-deps`). PostGIS must be running and migrated. Playwright auto-starts `next dev` as the web server.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
