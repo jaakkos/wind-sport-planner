@@ -150,6 +150,15 @@ export default function HelpPage() {
           </section>
 
           <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-zinc-900">Saved routes</h2>
+            <p>
+              When you are signed in, routes are saved in your account and show up on every device you
+              sign in on. Only you can see them. When you are signed out, they stay in the browser and
+              move to your account the next time you sign in there.
+            </p>
+          </section>
+
+          <section className="space-y-2">
             <h2 className="text-lg font-semibold text-zinc-900">What routes leave out</h2>
             <p>
               Snow, weather, the avalanche forecast, cornices, ice, vegetation, streams, access rights

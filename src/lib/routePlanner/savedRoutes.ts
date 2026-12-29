@@ -1,6 +1,6 @@
 import { sanitizeBlob, type RouteBlob } from "./routeBlob";
 
-/** Named routes kept in this browser. */
+/** Named routes: their shape, and the ones kept in this browser while signed out. */
 
 export type SavedRoute = RouteBlob & {
   id: string;
@@ -12,10 +12,13 @@ export type SavedRoute = RouteBlob & {
 
 type RouteStorage = Pick<Storage, "getItem" | "setItem">;
 
+export type NewSavedRoute = Omit<SavedRoute, "id" | "savedAt">;
+
 const STORAGE_KEY = "fjelllift.route.saved";
 export const MAX_SAVED_ROUTES = 25;
 
-function normalize(raw: unknown): SavedRoute | null {
+/** Validate a route from storage or a request. */
+export function normalizeSavedRoute(raw: unknown): SavedRoute | null {
   const blob = sanitizeBlob(raw);
   if (!blob) return null;
   const r = raw as Partial<Record<keyof SavedRoute, unknown>>;
@@ -30,15 +33,23 @@ function normalize(raw: unknown): SavedRoute | null {
   };
 }
 
+export function newestFirst(a: SavedRoute, b: SavedRoute): number {
+  return b.savedAt.localeCompare(a.savedAt);
+}
+
+export function withIdentity(entry: NewSavedRoute): SavedRoute {
+  return { ...entry, id: crypto.randomUUID(), savedAt: new Date().toISOString() };
+}
+
 /** Newest first. */
 export function listSavedRoutes(storage: RouteStorage = localStorage): SavedRoute[] {
   try {
     const parsed: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]");
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .map(normalize)
+      .map(normalizeSavedRoute)
       .filter((r) => r !== null)
-      .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+      .sort(newestFirst);
   } catch {
     return [];
   }
@@ -46,14 +57,14 @@ export function listSavedRoutes(storage: RouteStorage = localStorage): SavedRout
 
 /** Throws when the list is full or the browser refuses the write. */
 export function saveRoute(
-  entry: Omit<SavedRoute, "id" | "savedAt">,
+  entry: NewSavedRoute,
   storage: RouteStorage = localStorage,
 ): SavedRoute[] {
   const list = listSavedRoutes(storage);
   if (list.length >= MAX_SAVED_ROUTES) {
-    throw new Error(`You can keep ${MAX_SAVED_ROUTES} routes. Delete one first.`);
+    throw new Error(`You can keep ${MAX_SAVED_ROUTES} routes in this browser. Delete one first.`);
   }
-  const saved = { ...entry, id: crypto.randomUUID(), savedAt: new Date().toISOString() };
+  const saved = withIdentity(entry);
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify([saved, ...list]));
   } catch {
@@ -62,11 +73,11 @@ export function saveRoute(
   return listSavedRoutes(storage);
 }
 
-export function deleteSavedRoute(
-  id: string,
+export function deleteSavedRoutes(
+  ids: readonly string[],
   storage: RouteStorage = localStorage,
 ): SavedRoute[] {
-  const list = listSavedRoutes(storage).filter((r) => r.id !== id);
+  const list = listSavedRoutes(storage).filter((r) => !ids.includes(r.id));
   storage.setItem(STORAGE_KEY, JSON.stringify(list));
   return list;
 }

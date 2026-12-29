@@ -62,7 +62,7 @@ The **Forecast time** slider (hourly, up to five days ahead from a fixed “anch
 
 ## Route planning (Norway)
 
-The **Route** tab plans a ski ascent between map points, to a ranked area (**Route here** in the forecast list) or along a GPX track. It came from [slakk](https://github.com/jaakkos/slakk). The browser loads elevations from Kartverket and steepness and avalanche runout from NVE, and an A\* search written in Rust runs as WebAssembly in a web worker. There is no server part and no API key. Routes are unverified drafts: they ignore snow, weather and avalanche conditions.
+The **Route** tab plans a ski ascent between map points, to a ranked area (**Route here** in the forecast list) or along a GPX track. It came from [slakk](https://github.com/jaakkos/slakk). The browser loads elevations from Kartverket and steepness and avalanche runout from NVE, and an A\* search written in Rust runs as WebAssembly in a web worker. The search needs no server or API key. Saved routes are stored in the account when signed in, and in the browser otherwise. Routes are unverified drafts: they ignore snow, weather and avalanche conditions.
 
 The engine source is in [`crates/slakk-core`](crates/slakk-core). Its WebAssembly build is committed in `src/lib/routePlanner/wasm`, so running or deploying the app needs no Rust. After changing the crate, run `npm run build:route-wasm` and commit the output.
 

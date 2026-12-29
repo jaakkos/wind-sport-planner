@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { MapLayerMouseEvent, MapRef } from "react-map-gl/maplibre";
 
+import { useSavedRoutes } from "@/components/map-hub/hooks/useSavedRoutes";
 import { findPlace, startPlan } from "@/lib/routePlanner/client";
 import { isRoutable } from "@/lib/routePlanner/coverage";
 import { pointLabel } from "@/lib/routePlanner/diagnose";
@@ -17,12 +18,7 @@ import type { PlanFailure } from "@/lib/routePlanner/planErrors";
 import type { Landforms } from "@/lib/routePlanner/planPipeline";
 import { buildProfileSeries, routeLabel } from "@/lib/routePlanner/profile";
 import { buildBlob, resultFromBlob, type RouteBlob } from "@/lib/routePlanner/routeBlob";
-import {
-  deleteSavedRoute,
-  listSavedRoutes,
-  saveRoute,
-  type SavedRoute,
-} from "@/lib/routePlanner/savedRoutes";
+import type { SavedRoute } from "@/lib/routePlanner/savedRoutes";
 import {
   DEFAULT_ROUTE_SETTINGS,
   readStoredSettings,
@@ -68,7 +64,8 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
   const [failure, setFailure] = useState<PlanFailure | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [saved, setSaved] = useState<SavedRoute[]>(() => listSavedRoutes());
+  const savedRoutes = useSavedRoutes();
+  const { save: storeRoute } = savedRoutes;
   const [hover, setHover] = useState<LatLon | null>(null);
   const [fitTarget, setFitTarget] = useState<readonly LatLon[] | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
@@ -335,25 +332,23 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
   }, [planPoints, settings, chosen]);
 
   const save = useCallback(
-    (name: string) => {
+    async (name: string) => {
       try {
         const series = chosen ? buildProfileSeries(chosen.path) : null;
-        setSaved(
-          saveRoute({
-            ...buildBlob(planPoints, settings, chosen),
-            name,
-            distanceM: series ? Math.round(series.totalM) : null,
-            ascentM: series ? Math.round(series.ascentM) : null,
-          }),
-        );
-        setNotice(`Saved “${name}” in this browser.`);
+        const place = await storeRoute({
+          ...buildBlob(planPoints, settings, chosen),
+          name,
+          distanceM: series ? Math.round(series.totalM) : null,
+          ascentM: series ? Math.round(series.ascentM) : null,
+        });
+        setNotice(`Saved “${name}” in ${place}.`);
         return true;
       } catch (err) {
         setNotice(messageOf(err));
         return false;
       }
     },
-    [chosen, planPoints, settings],
+    [chosen, planPoints, settings, storeRoute],
   );
 
   const openSaved = useCallback(
@@ -363,8 +358,6 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     },
     [openBlob],
   );
-
-  const removeSaved = useCallback((id: string) => setSaved(deleteSavedRoute(id)), []);
 
   const onMapClick = useCallback(
     (e: MapLayerMouseEvent) => {
@@ -423,10 +416,9 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     setHover,
     exportGpx,
     copyShareLink,
-    saved,
+    savedRoutes,
     save,
     openSaved,
-    removeSaved,
     onMapClick,
     onMapContextMenu,
   };

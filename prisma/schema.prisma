@@ -22,6 +22,7 @@ model User {
   sessions           Session[]
   practiceAreas      PracticeArea[]
   sessionExperiences SessionExperience[]
+  savedRoutes        SavedRoute[]
 }
 
 model Account {
@@ -129,4 +130,21 @@ model SessionExperience {
 
   @@index([userId, practiceAreaId])
   @@index([userId, occurredAt])
+}
+
+/// Ascent route saved from the Route tab. Always private to its owner.
+model SavedRoute {
+  /// Made by the browser, so sending the same route twice stores it once.
+  id        String
+  userId    String
+  name      String
+  /// Points, settings and drawn line (RouteBlob in src/lib/routePlanner/routeBlob.ts).
+  plan      Json
+  distanceM Int?
+  ascentM   Int?
+  savedAt   DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
 }

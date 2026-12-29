@@ -1,8 +1,9 @@
 import type { PlanFailure } from "./planErrors";
 import type { PlanOutcome, PlanRequest } from "./planPipeline";
+import type { SavedRoute } from "./savedRoutes";
 import type { WorkerReply } from "./workerProtocol";
 
-/** Main-thread side of the planner: route searches and place lookup. */
+/** Main-thread side of the planner: route searches, place lookup and routes saved in the account. */
 
 type PlanHandlers = {
   onProgress: (text: string) => void;
@@ -75,4 +76,32 @@ export async function findPlace(
     return { lat, lon, name: place.stedsnavn?.[0]?.skrivemåte ?? query };
   }
   throw new Error(`No place in Norway found for “${query}”.`);
+}
+
+async function requestRoutes(path: string, action: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(`/api/routes${path}`, init);
+  if (res.ok) return res;
+  if (res.status === 401) throw new Error(`Could not ${action}: sign in again.`);
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  const reason = typeof body?.error === "string" ? body.error : `HTTP ${res.status}`;
+  throw new Error(`Could not ${action}: ${reason}`);
+}
+
+/** Routes saved in the signed-in account, newest first. */
+export async function fetchAccountRoutes(): Promise<SavedRoute[]> {
+  const res = await requestRoutes("", "load your saved routes");
+  return ((await res.json()) as { routes: SavedRoute[] }).routes;
+}
+
+/** Save routes in the account. Sending one that is already there changes nothing. */
+export async function addAccountRoutes(routes: readonly SavedRoute[]): Promise<void> {
+  await requestRoutes("", "save to your account", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ routes }),
+  });
+}
+
+export async function deleteAccountRoute(id: string): Promise<void> {
+  await requestRoutes(`/${encodeURIComponent(id)}`, "delete the route", { method: "DELETE" });
 }

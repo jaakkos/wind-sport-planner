@@ -15,11 +15,12 @@ import { buildProfileSeries, gradeAt, indexAtDistance } from "@/lib/routePlanner
 import { dilateMax, slopeDegrees } from "@/lib/routePlanner/rasterPrep";
 import { buildBlob, resultFromBlob } from "@/lib/routePlanner/routeBlob";
 import {
-  deleteSavedRoute,
+  deleteSavedRoutes,
   listSavedRoutes,
   MAX_SAVED_ROUTES,
   saveRoute,
 } from "@/lib/routePlanner/savedRoutes";
+import { addRoutesSchema } from "@/lib/routePlanner/savedRouteSchema";
 import { DEFAULT_ROUTE_SETTINGS, sanitizeSettings } from "@/lib/routePlanner/settings";
 import { decodeShare, encodeShare, sharePayloadFromHash } from "@/lib/routePlanner/share";
 import { smoothPath } from "@/lib/routePlanner/smooth";
@@ -353,7 +354,7 @@ describe("saved routes", () => {
     const [saved] = saveRoute(entry, storage);
     expect(saved).toMatchObject({ name: "Ridge", route: null });
     expect(listSavedRoutes(storage)).toHaveLength(1);
-    expect(deleteSavedRoute(saved!.id, storage)).toEqual([]);
+    expect(deleteSavedRoutes([saved!.id], storage)).toEqual([]);
   });
 
   it("refuses a new route when full instead of dropping an old one", () => {
@@ -361,6 +362,18 @@ describe("saved routes", () => {
     for (let i = 0; i < MAX_SAVED_ROUTES; i++) saveRoute(entry, storage);
     expect(() => saveRoute(entry, storage)).toThrow(/Delete one first/);
     expect(listSavedRoutes(storage)).toHaveLength(MAX_SAVED_ROUTES);
+  });
+
+  it("validates routes sent to the account", () => {
+    const valid = { ...entry, id: "a", savedAt: "2026-01-02T03:04:05.000Z", distanceM: 12.6 };
+    const parse = (patch: object) => addRoutesSchema.safeParse({ routes: [{ ...valid, ...patch }] });
+    expect(parse({ userId: "other" }).data?.routes[0]).toEqual({ ...valid, distanceM: 13 });
+    expect(parse({ savedAt: "soon" }).data?.routes[0]?.savedAt).toMatch(/^\d{4}-/);
+    for (const bad of [{ id: "" }, { id: "x".repeat(65) }, { name: " " }, { pts: [[69, 18]] }]) {
+      expect(parse(bad).success).toBe(false);
+    }
+    const long = Array.from({ length: 20_001 }, () => [69, 18]);
+    expect(parse({ route: { label: "x", path: long, elev: [] } }).success).toBe(false);
   });
 
   it("ignores corrupt storage", () => {

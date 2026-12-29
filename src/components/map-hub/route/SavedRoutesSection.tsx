@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { CollapsibleSection } from "@/components/map-hub/CollapsibleSection";
@@ -33,20 +34,30 @@ export function SavedRoutesSection({
   open: boolean;
   onToggle: () => void;
 }) {
-  const { saved, canPlan } = planner;
+  const { savedRoutes, canPlan } = planner;
+  const { routes, inAccount, loading, error } = savedRoutes;
   const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
   return (
     <CollapsibleSection
       title="Saved routes"
-      summary={saved.length ? `${saved.length} in this browser` : "None yet"}
+      summary={
+        loading
+          ? "Loading"
+          : routes.length
+            ? `${routes.length} in ${inAccount ? "your account" : "this browser"}`
+            : "None yet"
+      }
       open={open}
       onToggle={onToggle}
     >
       <form
         className="flex items-end gap-1.5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (planner.save(name.trim())) setName("");
+          setSaving(true);
+          if (await planner.save(name.trim())) setName("");
+          setSaving(false);
         }}
       >
         <label className="min-w-0 flex-1 text-[11px] font-medium text-app-fg">
@@ -61,17 +72,32 @@ export function SavedRoutesSection({
         <button
           type="submit"
           className={`${hubBtnSecondarySm} disabled:opacity-50`}
-          disabled={!canPlan || !name.trim()}
+          disabled={!canPlan || !name.trim() || loading || saving}
         >
           Save
         </button>
       </form>
       <p className={hubMeta}>
-        Saved routes stay in this browser. Copy a link to open one on another device.
+        {inAccount ? (
+          "Saved in your account, so they are on every device you sign in on. Only you can see them."
+        ) : (
+          <>
+            Saved routes stay in this browser.{" "}
+            <Link href="/login" className="font-medium text-app-accent-hover underline">
+              Sign in
+            </Link>{" "}
+            to keep them in your account.
+          </>
+        )}
       </p>
-      {saved.length ? (
+      {error ? (
+        <p role="alert" className="text-[11px] text-app-danger">
+          {error}
+        </p>
+      ) : null}
+      {routes.length ? (
         <ul className="space-y-1">
-          {saved.map((route) => (
+          {routes.map((route) => (
             <li key={route.id} className={hubListRow}>
               <span className="min-w-0">
                 <span className="block truncate text-[11px] font-medium text-app-fg">
@@ -93,7 +119,7 @@ export function SavedRoutesSection({
                   className={hubBtnSecondarySm}
                   aria-label={`Delete ${route.name}`}
                   onClick={() => {
-                    if (window.confirm(`Delete “${route.name}”?`)) planner.removeSaved(route.id);
+                    if (window.confirm(`Delete “${route.name}”?`)) void savedRoutes.remove(route.id);
                   }}
                 >
                   Delete
