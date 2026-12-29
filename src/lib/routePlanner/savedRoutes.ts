@@ -57,16 +57,31 @@ export function listSavedRoutes(storage: RouteStorage = localStorage): SavedRout
 
 /** Throws when the list is full or the browser refuses the write. */
 export function saveRoute(
-  entry: NewSavedRoute,
+  route: SavedRoute,
   storage: RouteStorage = localStorage,
 ): SavedRoute[] {
   const list = listSavedRoutes(storage);
   if (list.length >= MAX_SAVED_ROUTES) {
     throw new Error(`You can keep ${MAX_SAVED_ROUTES} routes in this browser. Delete one first.`);
   }
-  const saved = withIdentity(entry);
+  return writeList([route, ...list], storage);
+}
+
+/** Replace the route with the same id. Throws when it is gone. */
+export function updateSavedRoute(
+  route: SavedRoute,
+  storage: RouteStorage = localStorage,
+): SavedRoute[] {
+  const list = listSavedRoutes(storage);
+  if (!list.some((r) => r.id === route.id)) {
+    throw new Error("This route was deleted. Save it as a new one.");
+  }
+  return writeList([route, ...list.filter((r) => r.id !== route.id)], storage);
+}
+
+function writeList(list: SavedRoute[], storage: RouteStorage): SavedRoute[] {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify([saved, ...list]));
+    storage.setItem(STORAGE_KEY, JSON.stringify(list));
   } catch {
     throw new Error("This browser has no room left for saved routes. Delete one first.");
   }

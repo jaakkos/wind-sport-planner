@@ -49,6 +49,11 @@ export function RouteTab({
     <>
       <RoutePlanCard planner={planner} drawingArea={drawingArea} onFix={showFix} />
       <RouteProfilePanel planner={planner} className="mb-2 sm:hidden" />
+      <SavedRoutesSection
+        planner={planner}
+        open={open.routeSaved}
+        onToggle={() => toggle("routeSaved")}
+      />
       <RoutePointsSection
         planner={planner}
         open={open.routePoints}
@@ -70,11 +75,6 @@ export function RouteTab({
         onToggle={() => toggle("routeHazards")}
         layers={layers}
         onPatchLayers={onPatchLayers}
-      />
-      <SavedRoutesSection
-        planner={planner}
-        open={open.routeSaved}
-        onToggle={() => toggle("routeSaved")}
       />
       <button type="button" className={hubBtnSecondarySm} onClick={planner.resetSettings}>
         Reset route settings

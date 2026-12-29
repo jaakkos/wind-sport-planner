@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 
-import type { Prisma } from "@/generated/prisma/client";
 import { isErrorResponse, parseJsonBody, requireUserSession } from "@/lib/api/handler";
 import prisma from "@/lib/prisma";
 import { sanitizeBlob } from "@/lib/routePlanner/routeBlob";
-import { addRoutesSchema, MAX_ACCOUNT_ROUTES } from "@/lib/routePlanner/savedRouteSchema";
+import {
+  addRoutesSchema,
+  MAX_ACCOUNT_ROUTES,
+  savedRouteColumns,
+} from "@/lib/routePlanner/savedRouteSchema";
 import type { SavedRoute } from "@/lib/routePlanner/savedRoutes";
 
 export async function GET() {
@@ -45,15 +48,7 @@ export async function POST(req: Request) {
   }
 
   await prisma.savedRoute.createMany({
-    data: routes.map(({ id, name, savedAt, distanceM, ascentM, ...plan }) => ({
-      id,
-      userId,
-      name,
-      plan: plan as Prisma.InputJsonObject,
-      distanceM,
-      ascentM,
-      savedAt: new Date(savedAt),
-    })),
+    data: routes.map((route) => ({ ...savedRouteColumns(route), id: route.id, userId })),
     skipDuplicates: true,
   });
   return NextResponse.json({ ok: true });

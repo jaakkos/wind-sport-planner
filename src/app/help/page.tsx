@@ -156,6 +156,11 @@ export default function HelpPage() {
               sign in on. Only you can see them. When you are signed out, they stay in the browser and
               move to your account the next time you sign in there.
             </p>
+            <p>
+              To change a saved route, open it from the list, move its points or change its settings, and
+              plan again. <strong>Save changes</strong> replaces the saved route, and{" "}
+              <strong>Save as new</strong> keeps both. To rename it, change its name before saving.
+            </p>
           </section>
 
           <section className="space-y-2">

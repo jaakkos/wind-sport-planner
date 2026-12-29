@@ -42,7 +42,7 @@ export const DEFAULT_TOOL_SECTIONS: Record<ToolSectionKey, boolean> = {
   routeArea: false,
   routeSteepness: false,
   routeHazards: false,
-  routeSaved: false,
+  routeSaved: true,
 };
 
 export type SidebarTab = "plan" | "route" | "map" | "you";
@@ -54,7 +54,7 @@ export function toolKeysForTab(tab: SidebarTab): ToolSectionKey[] {
     case "plan":
       return ["sport", "forecast", "windRank"];
     case "route":
-      return ["routePoints", "routeArea", "routeSteepness", "routeHazards", "routeSaved"];
+      return ["routeSaved", "routePoints", "routeArea", "routeSteepness", "routeHazards"];
     case "map":
       return ["basemap", "overlays"];
     case "you":

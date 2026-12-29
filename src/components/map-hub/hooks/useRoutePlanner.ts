@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { MapLayerMouseEvent, MapRef } from "react-map-gl/maplibre";
 
+import { useOpenRoute, type RouteDraft } from "@/components/map-hub/hooks/useOpenRoute";
 import { useSavedRoutes } from "@/components/map-hub/hooks/useSavedRoutes";
 import { findPlace, startPlan } from "@/lib/routePlanner/client";
 import { isRoutable } from "@/lib/routePlanner/coverage";
@@ -16,9 +17,8 @@ import {
 } from "@/lib/routePlanner/gpx";
 import type { PlanFailure } from "@/lib/routePlanner/planErrors";
 import type { Landforms } from "@/lib/routePlanner/planPipeline";
-import { buildProfileSeries, routeLabel } from "@/lib/routePlanner/profile";
+import { routeLabel } from "@/lib/routePlanner/profile";
 import { buildBlob, resultFromBlob, type RouteBlob } from "@/lib/routePlanner/routeBlob";
-import type { SavedRoute } from "@/lib/routePlanner/savedRoutes";
 import {
   DEFAULT_ROUTE_SETTINGS,
   readStoredSettings,
@@ -37,6 +37,12 @@ import type { LatLon, RoutePath, RouteResult } from "@/lib/routePlanner/types";
 export const ROUTE_HIT_LAYER_ID = "route-line-hit";
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Identifies a search: a drawn line is outdated once this changes. */
+function planKeyOf(points: LatLon[], uploadName: string | null, settings: RouteSettings): string {
+  const { smoothM: _smoothM, gpxGoal: _gpxGoal, ...searchSettings } = settings;
+  return JSON.stringify([points, uploadName, searchSettings]);
+}
 
 type Args = {
   mapRef: RefObject<MapRef | null>;
@@ -65,7 +71,6 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
   const [progress, setProgress] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const savedRoutes = useSavedRoutes();
-  const { save: storeRoute } = savedRoutes;
   const [hover, setHover] = useState<LatLon | null>(null);
   const [fitTarget, setFitTarget] = useState<readonly LatLon[] | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
@@ -108,10 +113,11 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     () => (track ? [track[0]!, track[track.length - 1]!] : points),
     [track, points],
   );
-  const planKey = useMemo(() => {
-    const { smoothM: _smoothM, gpxGoal: _gpxGoal, ...searchSettings } = settings;
-    return JSON.stringify([planPoints, upload?.name ?? null, searchSettings]);
-  }, [planPoints, upload, settings]);
+  const planKey = useMemo(
+    () => planKeyOf(planPoints, upload?.name ?? null, settings),
+    [planPoints, upload, settings],
+  );
+  const outdated = resultInfo !== null && resultInfo.key !== planKey;
 
   /** Every line of the result, best first, at full detail. */
   const routes = useMemo<RoutePath[]>(
@@ -195,31 +201,6 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     [points.length, editPoints],
   );
 
-  /** End the route at a chosen place, keeping any start and vias. */
-  const setDestination = useCallback(
-    (p: LatLon, name: string) => {
-      setUpload(null);
-      editPoints((prev) => [...(prev.length >= 2 || endPinned ? prev.slice(0, -1) : prev), p]);
-      setEndPinned(true);
-      setNotice(`Destination: ${name}. Click the map where you start.`);
-    },
-    [endPinned, editPoints],
-  );
-
-  const loadGpx = useCallback(
-    async (file: File) => {
-      try {
-        const parsed = parseGpx(await file.text());
-        startNew();
-        setUpload({ name: file.name, points: parsed });
-        setFitTarget(parsed);
-      } catch (err) {
-        setNotice(messageOf(err));
-      }
-    },
-    [startNew],
-  );
-
   const goToPlace = useCallback(
     async (query: string) => {
       try {
@@ -258,20 +239,75 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     );
   }, [clearResult, planPoints, track, settings, planKey]);
 
-  const openBlob = useCallback(
-    (blob: RouteBlob) => {
+  const showBlob = useCallback(
+    (blob: RouteBlob): RouteDraft => {
       startNew();
       const nextSettings = { ...DEFAULT_ROUTE_SETTINGS, ...blob.set };
       const nextPoints = blob.pts.map(([lat, lon]) => ({ lat, lon }));
       patchSettings(nextSettings);
       setPoints(nextPoints);
-      setResult(resultFromBlob(blob));
+      const nextResult = resultFromBlob(blob);
+      setResult(nextResult);
+      if (nextResult) {
+        setResultInfo({ key: planKeyOf(nextPoints, null, nextSettings), cellM: null });
+      }
       setFitTarget([
         ...nextPoints,
         ...(blob.route?.path ?? []).map(([lat, lon]) => ({ lat, lon })),
       ]);
+      return { points: nextPoints, settings: nextSettings, result: nextResult, selected: 0 };
     },
     [startNew, patchSettings],
+  );
+
+  const chosen = useMemo(() => {
+    const path = routes[selected];
+    return path ? { label: routeLabel(selected), path } : null;
+  }, [routes, selected]);
+
+  const draft = useMemo<RouteDraft>(
+    () => ({ points: planPoints, settings, result, selected }),
+    [planPoints, settings, result, selected],
+  );
+  const openRoute = useOpenRoute({
+    draft,
+    line: outdated ? null : chosen,
+    storage: savedRoutes,
+    showBlob,
+    setNotice,
+  });
+  const { close: closeSaved } = openRoute;
+
+  /** Everything below starts another route, so saving must not replace the open one. */
+  const startOver = useCallback(() => {
+    startNew();
+    closeSaved();
+  }, [startNew, closeSaved]);
+
+  /** End the route at a chosen place, keeping any start and vias. */
+  const setDestination = useCallback(
+    (p: LatLon, name: string) => {
+      setUpload(null);
+      closeSaved();
+      editPoints((prev) => [...(prev.length >= 2 || endPinned ? prev.slice(0, -1) : prev), p]);
+      setEndPinned(true);
+      setNotice(`Destination: ${name}. Click the map where you start.`);
+    },
+    [endPinned, editPoints, closeSaved],
+  );
+
+  const loadGpx = useCallback(
+    async (file: File) => {
+      try {
+        const parsed = parseGpx(await file.text());
+        startOver();
+        setUpload({ name: file.name, points: parsed });
+        setFitTarget(parsed);
+      } catch (err) {
+        setNotice(messageOf(err));
+      }
+    },
+    [startOver],
   );
 
   useEffect(() => {
@@ -281,7 +317,8 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
       history.replaceState(null, "", window.location.pathname + window.location.search);
       decodeShare(payload)
         .then((blob) => {
-          openBlob(blob);
+          closeSaved();
+          showBlob(blob);
           setNotice("Opened a shared route. Plan again to check it against current map data.");
         })
         .catch((err: unknown) => setNotice(messageOf(err)))
@@ -291,12 +328,7 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
     return () => window.removeEventListener("hashchange", openFromHash);
-  }, [openBlob, onLinkOpened]);
-
-  const chosen = useMemo(() => {
-    const path = routes[selected];
-    return path ? { label: routeLabel(selected), path } : null;
-  }, [routes, selected]);
+  }, [showBlob, closeSaved, onLinkOpened]);
 
   const exportGpx = useCallback(() => {
     const line = displayRoutes[selected];
@@ -330,34 +362,6 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
       setNotice(`Could not copy the link: ${messageOf(err)}`);
     }
   }, [planPoints, settings, chosen]);
-
-  const save = useCallback(
-    async (name: string) => {
-      try {
-        const series = chosen ? buildProfileSeries(chosen.path) : null;
-        const place = await storeRoute({
-          ...buildBlob(planPoints, settings, chosen),
-          name,
-          distanceM: series ? Math.round(series.totalM) : null,
-          ascentM: series ? Math.round(series.ascentM) : null,
-        });
-        setNotice(`Saved “${name}” in ${place}.`);
-        return true;
-      } catch (err) {
-        setNotice(messageOf(err));
-        return false;
-      }
-    },
-    [chosen, planPoints, settings, storeRoute],
-  );
-
-  const openSaved = useCallback(
-    (route: SavedRoute) => {
-      openBlob(route);
-      setNotice(`Opened “${route.name}”. Plan again to check it against current map data.`);
-    },
-    [openBlob],
-  );
 
   const onMapClick = useCallback(
     (e: MapLayerMouseEvent) => {
@@ -393,7 +397,7 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     track,
     trackError,
     loadGpx,
-    startNew,
+    startNew: startOver,
     settings,
     patchSettings,
     resetSettings,
@@ -406,7 +410,7 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     notice,
     result,
     cellM: resultInfo?.cellM ?? null,
-    outdated: resultInfo !== null && resultInfo.key !== planKey,
+    outdated,
     routes,
     displayRoutes,
     selected,
@@ -417,8 +421,7 @@ export function useRoutePlanner({ mapRef, mapEpoch, onLinkOpened }: Args) {
     exportGpx,
     copyShareLink,
     savedRoutes,
-    save,
-    openSaved,
+    openRoute,
     onMapClick,
     onMapContextMenu,
   };

@@ -33,8 +33,6 @@ const blockOutside = (page: Page) => page.route(/^https:\/\//, (route) => route.
 const plan = { v: 1, pts: [[69.6, 18.9], [69.606, 18.915]], set: {} };
 const shareLink = `/map#s=u${Buffer.from(JSON.stringify(plan)).toString("base64url")}`;
 
-const routesHeader = (page: Page) => page.getByRole("button", { name: /^Saved routes/ });
-
 async function saveAs(page: Page, name: string) {
   await page.getByRole("textbox", { name: "Save this route as" }).fill(name);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -44,7 +42,6 @@ async function saveAs(page: Page, name: string) {
 async function openSavedRoutes(page: Page) {
   await page.goto("/map");
   await page.getByRole("tab", { name: "Route" }).click();
-  await routesHeader(page).click();
 }
 
 test.afterAll(async () => {
@@ -60,7 +57,6 @@ test("saved routes follow the account", async ({ page, context, browser, baseURL
 
   // Signed out: the route stays in this browser.
   await page.goto(shareLink);
-  await routesHeader(page).click();
   await saveAs(page, "From the browser");
   await expect(page.getByText("Saved routes stay in this browser.")).toBeVisible();
 
@@ -68,7 +64,6 @@ test("saved routes follow the account", async ({ page, context, browser, baseURL
   await signIn(context, token, baseURL!);
   await page.goto("about:blank");
   await page.goto(shareLink);
-  await routesHeader(page).click();
   await expect(page.getByText("Saved in your account")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open From the browser" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("fjelllift.route.saved"))).toBe("[]");
@@ -94,6 +89,51 @@ test("saved routes follow the account", async ({ page, context, browser, baseURL
   await expect(page.getByRole("button", { name: "Open From the browser" })).toHaveCount(0);
 });
 
+for (const signedIn of [true, false]) {
+  test(`edits a saved route ${signedIn ? "in the account" : "in the browser"}`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    if (signedIn) await signIn(context, await createSession(), baseURL!);
+    await blockOutside(page);
+    page.on("dialog", (dialog) => void dialog.accept());
+    await page.goto(shareLink);
+    const points = page.getByRole("list", { name: "Route points" }).getByRole("listitem");
+    const list = page.getByRole("list", { name: "Saved routes" }).getByRole("listitem");
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
+    const saveChanges = page.getByRole("button", { name: "Save changes" });
+    await saveAs(page, "Ridge");
+    await expect(saveChanges).toBeDisabled();
+
+    // Change the points and the name, and save over it.
+    await page.locator("canvas.maplibregl-canvas").click({ position: { x: 900, y: 150 } });
+    await expect(points).toHaveCount(3);
+    await expect(page.getByText("Unsaved changes")).toBeVisible();
+    await name.fill("Ridge, longer");
+    await saveChanges.click();
+    await expect(page.getByText("All changes saved")).toBeVisible();
+    await expect(list).toHaveCount(1);
+
+    await openSavedRoutes(page);
+    await page.getByRole("button", { name: "Open Ridge, longer" }).click();
+    await expect(points).toHaveCount(3);
+    await expect(saveChanges).toBeDisabled();
+
+    // Save a changed copy, and check that the first one is untouched.
+    await page.getByRole("button", { name: "Remove Via 1" }).click();
+    await name.fill("Ridge, short");
+    await page.getByRole("button", { name: "Save as new" }).click();
+    await expect(list).toHaveCount(2);
+    await page.getByRole("button", { name: "Open Ridge, longer" }).click();
+    await expect(points).toHaveCount(3);
+
+    // Starting over must not leave the old route open for saving.
+    await page.getByRole("button", { name: "Start over" }).click();
+    await expect(saveChanges).toHaveCount(0);
+  });
+}
+
 test("saved routes are private to their owner", async ({ playwright, baseURL }) => {
   const requestAs = async (token?: string) =>
     playwright.request.newContext({
@@ -115,10 +155,13 @@ test("saved routes are private to their owner", async ({ playwright, baseURL }) 
   expect(await names(owner)).toEqual(["Mine"]);
   expect(await names(stranger)).toEqual([]);
   await stranger.delete(`/api/routes/${route.id}`);
+  const renamed = { ...route, name: "Taken" };
+  expect((await stranger.put(`/api/routes/${route.id}`, { data: renamed })).status()).toBe(404);
   expect(await names(owner)).toEqual(["Mine"]);
 
   expect((await nobody.get("/api/routes")).status()).toBe(401);
   expect((await nobody.post("/api/routes", { data: { routes: [route] } })).status()).toBe(401);
+  expect((await nobody.put(`/api/routes/${route.id}`, { data: route })).status()).toBe(401);
   expect((await nobody.delete(`/api/routes/${route.id}`)).status()).toBe(401);
   expect((await owner.post("/api/routes", { data: { routes: [{ name: "x" }] } })).status()).toBe(400);
   const many = Array.from({ length: 100 }, () => ({ ...route, id: randomUUID() }));
