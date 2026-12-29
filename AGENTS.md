@@ -21,9 +21,13 @@ Next.js app: magic-link auth (Auth.js), PostgreSQL + PostGIS (Prisma), MapLibre 
 ## Next.js
 
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 ## Code changes
@@ -53,6 +57,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | Route handlers (API) | `src/app/api/**/route.ts` |
 | React components | `src/components/` |
 | Shared logic (weather, heuristics, map helpers, etc.) | `src/lib/` |
+| Route planner (Route tab): search pipeline, worker, storage | `src/lib/routePlanner/`, UI in `src/components/map-hub/route/` |
+| Route planner engine (Rust) | `crates/slakk-core/`; built output `src/lib/routePlanner/wasm/` (do not edit by hand) |
 | Auth.js config | `src/auth.ts` |
 | Prisma schema & migrations | `prisma/schema.prisma`, `prisma/migrations/` |
 | Generated Prisma client | `src/generated/prisma/` (do not edit by hand) |
@@ -83,6 +89,7 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 | `npm run db:migrate` / `npm run db:dev` | Prisma migrate deploy / dev migrate |
 | `npm run test` / `npm run test:watch` / `npm run test:coverage` | Vitest |
 | `npm run test:e2e` | Playwright (Chromium); `playwright:install` for browsers |
+| `npm run build:route-wasm` | Rebuild the route planner engine after changing `crates/slakk-core` (needs rustup and wasm-bindgen-cli); commit the output. CI and Docker use the committed build |
 | `npm run audit:dead` | Knip — unused files, exports, dependencies (also runs in CI) |
 | `npm run audit:cycles` | Madge — circular import detector for `src/` |
 
@@ -118,7 +125,7 @@ The codebase has been deliberately reshaped around a few patterns; keep new work
 - **`src/components/MapHub.tsx` is an orchestrator, not a god component.** Heavy state and effects belong in dedicated hooks under `src/components/map-hub/hooks/` (`useMapBundle`, `useForecastRanking`, `useMapInteractionMode`, etc.). Pure rendering of a sub-region belongs in its own component under `src/components/map-hub/`. The orchestrator should mostly be hook calls + JSX.
 - **Pure logic lives in `src/lib/`** (geo helpers, ranking heuristics, wind formatting, schema validation, API clients). Each module is testable in Node and is the place to add new unit coverage. Prefer small, single-purpose files — split when a module grows past a couple of clearly different concerns.
 - **API client modules live in `src/lib/<domain>/client.ts`** and are the only place components call `fetch` for backend routes. Tests mock `fetch` against these modules instead of mocking it inside components.
-- **Sidebar UX** uses `CollapsibleSection` with `summary` text so collapsed sections still convey state. New sidebar content should follow the existing tab/section pattern (`PlanTab`, `MapTab`, `YouTab`).
+- **Sidebar UX** uses `CollapsibleSection` with `summary` text so collapsed sections still convey state. New sidebar content should follow the existing tab/section pattern (`PlanTab`, `RouteTab`, `MapTab`, `YouTab`).
 - **No `as any`** in application code; use proper types or a Zod-validated boundary instead.
 
 ## Maps and weather
@@ -176,3 +183,11 @@ Standard commands per `package.json` scripts — see the **npm scripts** table i
 ### E2E tests (Playwright)
 
 Require Chromium: `npm run playwright:install` (or `npx playwright install chromium --with-deps`). PostGIS must be running and migrated. Playwright auto-starts `next dev` as the web server.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

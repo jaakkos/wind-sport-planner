@@ -20,7 +20,7 @@ export function useSidebarTab(): {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SIDEBAR_TAB_STORAGE);
-      if (raw === "plan" || raw === "map" || raw === "you") setTab(raw);
+      if (raw === "plan" || raw === "route" || raw === "map" || raw === "you") setTab(raw);
     } catch {
       /* ignore */
     }

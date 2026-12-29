@@ -24,6 +24,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:all": "npm run test && npm run test:e2e",
     "playwright:install": "playwright install chromium",
+    "build:route-wasm": "bash scripts/build-route-wasm.sh",
     "audit:dead": "knip",
     "audit:cycles": "madge --circular --extensions ts,tsx --exclude '^generated/' src"
   },
@@ -35,6 +36,7 @@
     "@turf/boolean-point-in-polygon": "^7.4.0",
     "@turf/centroid": "^7.4.0",
     "@turf/helpers": "^7.4.0",
+    "geotiff": "^3.0.5",
     "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
     "next-auth": "^5.0.0-beta.32",

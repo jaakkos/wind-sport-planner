@@ -1,3 +1,5 @@
+import type { RouteSectionId } from "@/lib/routePlanner/planErrors";
+
 export type ToolSectionKey =
   | "sport"
   | "draw"
@@ -6,7 +8,9 @@ export type ToolSectionKey =
   | "overlays"
   | "experiences"
   | "forecast"
-  | "account";
+  | "account"
+  | "routeSaved"
+  | RouteSectionId;
 
 export const ALL_TOOL_SECTIONS_OPEN: Record<ToolSectionKey, boolean> = {
   sport: true,
@@ -17,6 +21,11 @@ export const ALL_TOOL_SECTIONS_OPEN: Record<ToolSectionKey, boolean> = {
   experiences: true,
   forecast: true,
   account: true,
+  routePoints: true,
+  routeArea: true,
+  routeSteepness: true,
+  routeHazards: true,
+  routeSaved: true,
 };
 
 /** First visit: show sport + forecast (core planning path). */
@@ -29,9 +38,14 @@ export const DEFAULT_TOOL_SECTIONS: Record<ToolSectionKey, boolean> = {
   experiences: false,
   forecast: true,
   account: false,
+  routePoints: true,
+  routeArea: false,
+  routeSteepness: false,
+  routeHazards: false,
+  routeSaved: false,
 };
 
-export type SidebarTab = "plan" | "map" | "you";
+export type SidebarTab = "plan" | "route" | "map" | "you";
 
 export const SIDEBAR_TAB_STORAGE = "fjelllift-sidebar-tab";
 
@@ -39,6 +53,8 @@ export function toolKeysForTab(tab: SidebarTab): ToolSectionKey[] {
   switch (tab) {
     case "plan":
       return ["sport", "forecast", "windRank"];
+    case "route":
+      return ["routePoints", "routeArea", "routeSteepness", "routeHazards", "routeSaved"];
     case "map":
       return ["basemap", "overlays"];
     case "you":

@@ -1,7 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { ComponentProps, Ref } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import MapGL, {
   type MapLayerMouseEvent,
   type MapRef,
@@ -35,6 +35,8 @@ type Props = {
   mapStyle: MapGLProps["mapStyle"];
   /** Drawing/picking gates the cursor (`crosshair`) and disables area selection. */
   mapMode: MapMode;
+  /** Force the crosshair cursor outside draw / pickWind (route points). */
+  crosshair: boolean;
   /** Layer ids `MapGL` should treat as interactive in browse mode. */
   browseInteractiveLayerIds: string[];
   layerToggles: MapLayerTogglesState;
@@ -59,6 +61,8 @@ type Props = {
   onMouseMove: (e: MapLayerMouseEvent) => void;
   onContextMenu: (e: MapLayerMouseEvent) => void;
   onClick: (e: MapLayerMouseEvent) => void;
+  /** Extra sources and markers, painted below the hub layers. */
+  children?: ReactNode;
 };
 
 /**
@@ -73,6 +77,7 @@ export function MapCanvas({
   mapRef,
   mapStyle,
   mapMode,
+  crosshair,
   browseInteractiveLayerIds,
   layerToggles,
   areasColored,
@@ -92,6 +97,7 @@ export function MapCanvas({
   onMouseMove,
   onContextMenu,
   onClick,
+  children,
 }: Props) {
   return (
     <MapGL
@@ -107,7 +113,8 @@ export function MapCanvas({
         zIndex: 0,
         width: "100%",
         height: "100%",
-        cursor: mapMode === "draw" || mapMode === "pickWind" ? "crosshair" : undefined,
+        cursor:
+          crosshair || mapMode === "draw" || mapMode === "pickWind" ? "crosshair" : undefined,
       }}
       maxZoom={19}
       minZoom={1}
@@ -120,6 +127,7 @@ export function MapCanvas({
       onClick={onClick}
     >
       <NavigationControl position="bottom-right" showCompass visualizePitch />
+      {children}
       <MapHubLayers
         areasColored={areasColored}
         areaNameLabels={areaNameLabels}

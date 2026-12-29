@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut, useSession } from "next-auth/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { useSidebarTab } from "@/components/map-hub/hooks/useSidebarTab";
 import { useMapLayerToggles } from "@/components/map-hub/hooks/useMapLayerToggles";
@@ -22,12 +22,16 @@ import {
   useMapInstance,
   useEnsureWindFieldArrowImage,
 } from "@/components/map-hub/hooks/useMapInstance";
-import { MapHubLegend } from "@/components/map-hub/MapHubLegend";
 import { TerrainClickPanel } from "@/components/map-hub/TerrainClickPanel";
 import { PracticeAreaEditPanel } from "@/components/map-hub/PracticeAreaEditPanel";
 import { MapCanvas } from "@/components/map-hub/map/MapCanvas";
+import { useInteractiveLayerIds } from "@/components/map-hub/hooks/useInteractiveLayerIds";
+import { useRouteTab } from "@/components/map-hub/hooks/useRouteTab";
+import { MapBottomPanel } from "@/components/map-hub/map/MapBottomPanel";
+import { RouteMapLayers } from "@/components/map-hub/route/RouteMapLayers";
 import { MapTab } from "@/components/map-hub/sidebar/MapTab";
 import { PlanTab } from "@/components/map-hub/sidebar/PlanTab";
+import { RouteTab } from "@/components/map-hub/sidebar/RouteTab";
 import { Sidebar } from "@/components/map-hub/sidebar/Sidebar";
 import { YouTab } from "@/components/map-hub/sidebar/YouTab";
 import { useBasemap } from "@/components/map-hub/hooks/useBasemap";
@@ -163,14 +167,14 @@ export function MapHub() {
   const { toggles: mapLayerToggles, patch: patchMapLayerToggles } =
     useMapLayerToggles();
 
-  const browseInteractiveLayerIds = useMemo(() => {
-    if (mapMode !== "browse") return [];
-    const ids: string[] = ["areas-fill"];
-    if (mapLayerToggles.forecastSampleDots) {
-      ids.push("yr-forecast-point", "yr-forecast-point-halo");
-    }
-    return ids;
-  }, [mapMode, mapLayerToggles.forecastSampleDots]);
+  /** Map clicks add route points while the Route tab is open. */
+  const routeActive = sidebarTab === "route" && mapMode === "browse";
+
+  const browseInteractiveLayerIds = useInteractiveLayerIds({
+    mapMode,
+    routeActive,
+    forecastSampleDots: mapLayerToggles.forecastSampleDots,
+  });
 
   const {
     mapRef,
@@ -181,6 +185,16 @@ export function MapHub() {
     focusRankedAreaOnMap,
   } = useMapInstance({ setSelectedPracticeAreaId, clearTerrain });
 
+  const route = useRouteTab({
+    mapRef,
+    mapEpoch,
+    setSidebarTab,
+    openToolSection,
+    setSelectedPracticeAreaId,
+    clearTerrain,
+    focusRankedAreaOnMap,
+  });
+
   const terrainPopoverPos = useTerrainPopoverPosition({
     mapRef,
     anchor: terrainClick ? { lat: terrainClick.lat, lng: terrainClick.lng } : null,
@@ -188,7 +202,8 @@ export function MapHub() {
 
   useFitMapToPracticeAreas({
     mapRef,
-    practiceAreas: bundle?.practiceAreas ?? null,
+    // A shared route sets its own view.
+    practiceAreas: route.openedLink ? null : (bundle?.practiceAreas ?? null),
     activeSport,
     mapEpoch,
   });
@@ -267,7 +282,7 @@ export function MapHub() {
       <Sidebar
         busy={bundleLoading || rankLoading}
         sidebarTab={sidebarTab}
-        setSidebarTab={setSidebarTab}
+        setSidebarTab={route.changeSidebarTab}
         expandCurrentTabSections={expandCurrentTabSections}
         collapseCurrentTabSections={collapseCurrentTabSections}
         expandAllToolSections={expandAllToolSections}
@@ -276,11 +291,7 @@ export function MapHub() {
               <PlanTab
                 activeSport={activeSport}
                 setActiveSport={setActiveSport}
-                toolSectionsOpen={{
-                  sport: toolSectionsOpen.sport,
-                  forecast: toolSectionsOpen.forecast,
-                  windRank: toolSectionsOpen.windRank,
-                }}
+                toolSectionsOpen={toolSectionsOpen}
                 toggleToolSection={toggleToolSection}
                 hoursAhead={hoursAhead}
                 setHoursAhead={setHoursAhead}
@@ -292,6 +303,7 @@ export function MapHub() {
                 ranked={ranked}
                 isAuthed={isAuthed}
                 focusRankedAreaOnMap={focusRankedAreaOnMap}
+                routeToArea={route.routeToArea}
                 rankingPrefsLoading={rankingPrefsLoading}
                 rankingForm={rankingForm}
                 multiPointForm={multiPointForm}
@@ -310,6 +322,17 @@ export function MapHub() {
                 setSectorHalfWidthDeg={setSectorHalfWidthDeg}
               />
             )}
+            {sidebarTab === "route" && (
+              <RouteTab
+                planner={route.planner}
+                drawingArea={mapMode !== "browse"}
+                layers={route.layers}
+                onPatchLayers={route.patchLayers}
+                toolSectionsOpen={toolSectionsOpen}
+                toggleToolSection={toggleToolSection}
+                openToolSection={openToolSection}
+              />
+            )}
             {sidebarTab === "map" && (
               <MapTab
                 basemap={basemap}
@@ -320,10 +343,7 @@ export function MapHub() {
                 setReliefOpacity={setReliefOpacity}
                 mapLayerToggles={mapLayerToggles}
                 onPatchMapLayerToggles={patchMapLayerToggles}
-                toolSectionsOpen={{
-                  basemap: toolSectionsOpen.basemap,
-                  overlays: toolSectionsOpen.overlays,
-                }}
+                toolSectionsOpen={toolSectionsOpen}
                 toggleToolSection={toggleToolSection}
               />
             )}
@@ -350,11 +370,7 @@ export function MapHub() {
                 onRemoveExperience={removeExperience}
                 onMessage={setMsg}
                 onSignOut={() => void signOut({ callbackUrl: "/login" })}
-                toolSectionsOpen={{
-                  draw: toolSectionsOpen.draw,
-                  experiences: toolSectionsOpen.experiences,
-                  account: toolSectionsOpen.account,
-                }}
+                toolSectionsOpen={toolSectionsOpen}
                 toggleToolSection={toggleToolSection}
               />
             )}
@@ -364,10 +380,7 @@ export function MapHub() {
         <TerrainClickPanel
           terrain={terrainClick}
           onClose={clearTerrain}
-          style={{
-            left: terrainPopoverPos.left,
-            top: terrainPopoverPos.top,
-          }}
+          style={{ left: terrainPopoverPos.left, top: terrainPopoverPos.top }}
         />
       ) : null}
 
@@ -375,6 +388,7 @@ export function MapHub() {
         mapRef={mapRef}
         mapStyle={mapStyle}
         mapMode={mapMode}
+        crosshair={routeActive}
         browseInteractiveLayerIds={browseInteractiveLayerIds}
         layerToggles={mapLayerToggles}
         areasColored={areasColored}
@@ -392,13 +406,22 @@ export function MapHub() {
         onMapStyleData={handleMapStyleData}
         onMapZoomChange={setMapZoom}
         onMouseMove={handleMapMouseMove}
-        onContextMenu={handleMapContextMenu}
-        onClick={handleMapClick}
-      />
+        onContextMenu={routeActive ? route.planner.onMapContextMenu : handleMapContextMenu}
+        onClick={routeActive ? route.planner.onMapClick : handleMapClick}
+      >
+        <RouteMapLayers
+          planner={route.planner}
+          active={routeActive}
+          toggles={route.layers}
+          hazardsEverywhere={mapLayerToggles.avalancheTerrain}
+        />
+      </MapCanvas>
 
-      <MapHubLegend
-        onBeforeOpenHelp={() => setSidebarTab("plan")}
-        avoidEditPanelOverlap={Boolean(selectedPracticeAreaId && bundle)}
+      <MapBottomPanel
+        sidebarTab={sidebarTab}
+        setSidebarTab={setSidebarTab}
+        planner={route.planner}
+        editPanelOpen={Boolean(selectedPracticeAreaId && bundle)}
       />
 
       {selectedPracticeAreaId && bundle ? (

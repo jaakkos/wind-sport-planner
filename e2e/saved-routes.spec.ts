@@ -1,0 +1,126 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { Client } from "pg";
+
+/** Saved routes in the account. Signs in by adding a session to the test database. */
+
+const db = () => new Client({ connectionString: process.env.DATABASE_URL });
+const userIds: string[] = [];
+
+async function createSession(): Promise<string> {
+  const userId = `e2e-${randomUUID()}`;
+  const token = randomUUID();
+  userIds.push(userId);
+  const client = db();
+  await client.connect();
+  await client.query(`INSERT INTO "User" (id, email) VALUES ($1, $2)`, [
+    userId,
+    `${userId}@example.test`,
+  ]);
+  await client.query(
+    `INSERT INTO "Session" (id, "sessionToken", "userId", expires) VALUES ($1, $2, $3, now() + interval '1 hour')`,
+    [randomUUID(), token, userId],
+  );
+  await client.end();
+  return token;
+}
+
+const signIn = (context: BrowserContext, token: string, baseURL: string) =>
+  context.addCookies([{ name: "authjs.session-token", value: token, url: baseURL }]);
+
+const blockOutside = (page: Page) => page.route(/^https:\/\//, (route) => route.abort());
+
+const plan = { v: 1, pts: [[69.6, 18.9], [69.606, 18.915]], set: {} };
+const shareLink = `/map#s=u${Buffer.from(JSON.stringify(plan)).toString("base64url")}`;
+
+const routesHeader = (page: Page) => page.getByRole("button", { name: /^Saved routes/ });
+
+async function saveAs(page: Page, name: string) {
+  await page.getByRole("textbox", { name: "Save this route as" }).fill(name);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: `Open ${name}` })).toBeVisible();
+}
+
+async function openSavedRoutes(page: Page) {
+  await page.goto("/map");
+  await page.getByRole("tab", { name: "Route" }).click();
+  await routesHeader(page).click();
+}
+
+test.afterAll(async () => {
+  const client = db();
+  await client.connect();
+  await client.query(`DELETE FROM "User" WHERE id = ANY($1)`, [userIds]);
+  await client.end();
+});
+
+test("saved routes follow the account", async ({ page, context, browser, baseURL }) => {
+  const token = await createSession();
+  await blockOutside(page);
+
+  // Signed out: the route stays in this browser.
+  await page.goto(shareLink);
+  await routesHeader(page).click();
+  await saveAs(page, "From the browser");
+  await expect(page.getByText("Saved routes stay in this browser.")).toBeVisible();
+
+  // Signing in moves it to the account.
+  await signIn(context, token, baseURL!);
+  await page.goto("about:blank");
+  await page.goto(shareLink);
+  await routesHeader(page).click();
+  await expect(page.getByText("Saved in your account")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open From the browser" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("fjelllift.route.saved"))).toBe("[]");
+  await saveAs(page, "From the account");
+
+  // Another browser on the same account sees both and can delete one.
+  const second = await browser.newContext({ baseURL });
+  await signIn(second, token, baseURL!);
+  const other = await second.newPage();
+  await blockOutside(other);
+  await openSavedRoutes(other);
+  await other.getByRole("button", { name: "Open From the account" }).click();
+  await expect(
+    other.getByRole("list", { name: "Route points" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  other.on("dialog", (dialog) => void dialog.accept());
+  await other.getByRole("button", { name: "Delete From the browser" }).click();
+  await expect(other.getByRole("button", { name: "Open From the browser" })).toHaveCount(0);
+  await second.close();
+
+  await openSavedRoutes(page);
+  await expect(page.getByRole("button", { name: "Open From the account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open From the browser" })).toHaveCount(0);
+});
+
+test("saved routes are private to their owner", async ({ playwright, baseURL }) => {
+  const requestAs = async (token?: string) =>
+    playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: token ? { cookie: `authjs.session-token=${token}` } : {},
+    });
+  const owner = await requestAs(await createSession());
+  const stranger = await requestAs(await createSession());
+  const nobody = await requestAs();
+  const route = { ...plan, id: randomUUID(), name: "Mine", savedAt: new Date().toISOString() };
+
+  for (let i = 0; i < 2; i++) {
+    expect((await owner.post("/api/routes", { data: { routes: [route] } })).status()).toBe(200);
+  }
+  const names = async (as: typeof owner) =>
+    ((await (await as.get("/api/routes")).json()) as { routes: { name: string }[] }).routes.map(
+      (r) => r.name,
+    );
+  expect(await names(owner)).toEqual(["Mine"]);
+  expect(await names(stranger)).toEqual([]);
+  await stranger.delete(`/api/routes/${route.id}`);
+  expect(await names(owner)).toEqual(["Mine"]);
+
+  expect((await nobody.get("/api/routes")).status()).toBe(401);
+  expect((await nobody.post("/api/routes", { data: { routes: [route] } })).status()).toBe(401);
+  expect((await nobody.delete(`/api/routes/${route.id}`)).status()).toBe(401);
+  expect((await owner.post("/api/routes", { data: { routes: [{ name: "x" }] } })).status()).toBe(400);
+  const many = Array.from({ length: 100 }, () => ({ ...route, id: randomUUID() }));
+  expect((await owner.post("/api/routes", { data: { routes: many } })).status()).toBe(409);
+});

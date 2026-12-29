@@ -54,6 +54,7 @@ export function MapTab({
             <option value="hybrid">Hybrid — OSM detail + topo relief &amp; contours</option>
             <option value="osm">OSM — maximum road/path detail</option>
             <option value="topo">Topo — contours &amp; terrain (OpenTopoMap)</option>
+            <option value="kartverket">Kartverket — detailed topo map (Norway only)</option>
             <option value="satellite">Satellite — tree cover vs clearings (Esri)</option>
             {hasMaptilerKey ? (
               <option value="maptiler_outdoor">MapTiler Outdoor (API key)</option>

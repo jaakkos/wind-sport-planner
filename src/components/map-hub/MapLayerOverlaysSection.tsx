@@ -21,7 +21,7 @@ export function MapLayerOverlaysSection({
   return (
     <CollapsibleSection
       title="Map overlays"
-      summary="Wind, forecast dots, area names"
+      summary="Wind, forecast dots, area names, avalanche terrain"
       open={toolSectionsOpen.overlays}
       onToggle={() => toggleToolSection("overlays")}
     >
@@ -67,6 +67,20 @@ export function MapLayerOverlaysSection({
           <span>
             <span className="font-medium">Area name labels</span>
             <span className="block text-[10px] text-app-fg-muted">Names near each practice polygon.</span>
+          </span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-2 text-[11px] text-app-fg">
+          <input
+            type="checkbox"
+            className={checkboxClass}
+            checked={mapLayerToggles.avalancheTerrain}
+            onChange={(e) => onPatchMapLayerToggles({ avalancheTerrain: e.target.checked })}
+          />
+          <span>
+            <span className="font-medium">Steep slopes &amp; avalanche runout</span>
+            <span className="block text-[10px] text-app-fg-muted">
+              NVE map for Norway, shown in every tab when you zoom in.
+            </span>
           </span>
         </label>
       </div>

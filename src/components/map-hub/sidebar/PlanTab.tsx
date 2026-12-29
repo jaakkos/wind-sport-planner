@@ -39,6 +39,7 @@ type Props = {
   ranked: ReadonlyArray<RankedPracticeArea>;
   isAuthed: boolean;
   focusRankedAreaOnMap: (area: RankedPracticeArea) => void;
+  routeToArea: (area: RankedPracticeArea) => void;
 
   // Scoring prefs
   rankingPrefsLoading: boolean;
@@ -123,6 +124,7 @@ function ForecastSection({
   ranked,
   isAuthed,
   focusRankedAreaOnMap,
+  routeToArea,
   activeSport,
   rankingPrefsLoading,
   rankingForm,
@@ -203,6 +205,7 @@ function ForecastSection({
                 area={r}
                 index={idx}
                 onSelect={focusRankedAreaOnMap}
+                onRouteHere={routeToArea}
               />
             ))}
           </ul>

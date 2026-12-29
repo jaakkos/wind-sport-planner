@@ -18,6 +18,7 @@ type Props = {
 
 const TAB_ITEMS = [
   { id: "plan", label: "Plan", hint: "Sport, forecast & ranking" },
+  { id: "route", label: "Route", hint: "Plan an ascent route (Norway)" },
   { id: "map", label: "Map", hint: "Basemap & terrain look" },
   { id: "you", label: "You", hint: "Draw, sessions & account" },
 ] as const satisfies ReadonlyArray<{
@@ -41,9 +42,11 @@ export function Sidebar({
   expandAllToolSections,
   children,
 }: Props) {
+  // The Route tab needs taps on the map, so phones keep the lower part free.
+  const maxHeight = sidebarTab === "route" ? "max-h-[92vh] max-sm:max-h-[55vh]" : "max-h-[92vh]";
   return (
     <div
-      className={`absolute left-2 top-2 flex max-w-[min(24rem,calc(100vw-1rem))] max-h-[92vh] min-h-0 flex-col text-sm ${hubOverlayZ.sidebar}`}
+      className={`absolute left-2 top-2 flex max-w-[min(24rem,calc(100vw-1rem))] ${maxHeight} min-h-0 flex-col text-sm ${hubOverlayZ.sidebar}`}
       aria-busy={busy}
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-app-border bg-app-surface/90 shadow-[var(--app-shadow-hub)] backdrop-blur-md">

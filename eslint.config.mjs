@@ -93,6 +93,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/generated/prisma/**",
+    "src/lib/routePlanner/wasm/**",
+    "crates/**",
   ]),
 ]);
 
