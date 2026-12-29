@@ -19,6 +19,8 @@ import {
   listSavedRoutes,
   MAX_SAVED_ROUTES,
   saveRoute,
+  updateSavedRoute,
+  withIdentity,
 } from "@/lib/routePlanner/savedRoutes";
 import { addRoutesSchema } from "@/lib/routePlanner/savedRouteSchema";
 import { DEFAULT_ROUTE_SETTINGS, sanitizeSettings } from "@/lib/routePlanner/settings";
@@ -351,16 +353,25 @@ describe("saved routes", () => {
 
   it("saves, lists and deletes", () => {
     const storage = memoryStorage();
-    const [saved] = saveRoute(entry, storage);
+    const [saved] = saveRoute(withIdentity(entry), storage);
     expect(saved).toMatchObject({ name: "Ridge", route: null });
     expect(listSavedRoutes(storage)).toHaveLength(1);
     expect(deleteSavedRoutes([saved!.id], storage)).toEqual([]);
   });
 
+  it("replaces a route and refuses one that is gone", () => {
+    const storage = memoryStorage();
+    const [first] = saveRoute(withIdentity(entry), storage);
+    saveRoute({ ...withIdentity(entry), name: "Other" }, storage);
+    const later = { ...first!, name: "Renamed", savedAt: "2999-01-01T00:00:00.000Z" };
+    expect(updateSavedRoute(later, storage).map((r) => r.name)).toEqual(["Renamed", "Other"]);
+    expect(() => updateSavedRoute({ ...later, id: "gone" }, storage)).toThrow(/deleted/);
+  });
+
   it("refuses a new route when full instead of dropping an old one", () => {
     const storage = memoryStorage();
-    for (let i = 0; i < MAX_SAVED_ROUTES; i++) saveRoute(entry, storage);
-    expect(() => saveRoute(entry, storage)).toThrow(/Delete one first/);
+    for (let i = 0; i < MAX_SAVED_ROUTES; i++) saveRoute(withIdentity(entry), storage);
+    expect(() => saveRoute(withIdentity(entry), storage)).toThrow(/Delete one first/);
     expect(listSavedRoutes(storage)).toHaveLength(MAX_SAVED_ROUTES);
   });
 

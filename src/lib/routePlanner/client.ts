@@ -102,6 +102,15 @@ export async function addAccountRoutes(routes: readonly SavedRoute[]): Promise<v
   });
 }
 
+/** Replace a saved route with a changed version. */
+export async function updateAccountRoute(route: SavedRoute): Promise<void> {
+  await requestRoutes(`/${encodeURIComponent(route.id)}`, "save your changes", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(route),
+  });
+}
+
 export async function deleteAccountRoute(id: string): Promise<void> {
   await requestRoutes(`/${encodeURIComponent(id)}`, "delete the route", { method: "DELETE" });
 }

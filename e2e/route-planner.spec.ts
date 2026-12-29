@@ -94,12 +94,10 @@ test.describe("Route planner", () => {
     });
     await expect(page.getByRole("button", { name: /GPX/ }).first()).toBeVisible();
 
-    await page.getByRole("button", { name: /^Saved routes/ }).click();
     await page.getByRole("textbox", { name: "Save this route as" }).fill("Test ridge");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.reload();
     await page.getByRole("tab", { name: "Route" }).click();
-    await page.getByRole("button", { name: /^Saved routes/ }).click();
     await expect(page.getByRole("button", { name: "Open Test ridge" })).toBeVisible();
   });
 

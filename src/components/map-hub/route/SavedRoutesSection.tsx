@@ -34,10 +34,8 @@ export function SavedRoutesSection({
   open: boolean;
   onToggle: () => void;
 }) {
-  const { savedRoutes, canPlan } = planner;
-  const { routes, inAccount, loading, error } = savedRoutes;
-  const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { routes, inAccount, loading, error } = planner.savedRoutes;
+  const { current } = planner.openRoute;
   return (
     <CollapsibleSection
       title="Saved routes"
@@ -51,32 +49,24 @@ export function SavedRoutesSection({
       open={open}
       onToggle={onToggle}
     >
-      <form
-        className="flex items-end gap-1.5"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setSaving(true);
-          if (await planner.save(name.trim())) setName("");
-          setSaving(false);
-        }}
-      >
-        <label className="min-w-0 flex-1 text-[11px] font-medium text-app-fg">
-          Save this route as
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={60}
-            className={hubInput}
-          />
-        </label>
-        <button
-          type="submit"
-          className={`${hubBtnSecondarySm} disabled:opacity-50`}
-          disabled={!canPlan || !name.trim() || loading || saving}
-        >
-          Save
-        </button>
-      </form>
+      {error ? (
+        <p role="alert" className="text-[11px] text-app-danger">
+          {error}
+        </p>
+      ) : null}
+      {loading ? <p className={hubMeta}>Loading your routes…</p> : null}
+      {routes.length ? (
+        <ul className="max-h-60 space-y-1 overflow-y-auto" aria-label="Saved routes">
+          {routes.map((route) => (
+            <SavedRouteRow key={route.id} planner={planner} route={route} />
+          ))}
+        </ul>
+      ) : null}
+      {planner.canPlan || current ? (
+        <SaveRouteForm key={current?.id ?? "new"} planner={planner} />
+      ) : (
+        <p className={hubMeta}>Add a start and an end on the map to save a route.</p>
+      )}
       <p className={hubMeta}>
         {inAccount ? (
           "Saved in your account, so they are on every device you sign in on. Only you can see them."
@@ -90,45 +80,107 @@ export function SavedRoutesSection({
           </>
         )}
       </p>
-      {error ? (
-        <p role="alert" className="text-[11px] text-app-danger">
-          {error}
-        </p>
-      ) : null}
-      {routes.length ? (
-        <ul className="space-y-1">
-          {routes.map((route) => (
-            <li key={route.id} className={hubListRow}>
-              <span className="min-w-0">
-                <span className="block truncate text-[11px] font-medium text-app-fg">
-                  {route.name}
-                </span>
-                <span className={hubMeta}>{describe(route)}</span>
-              </span>
-              <span className="flex shrink-0 gap-1">
-                <button
-                  type="button"
-                  className={hubBtnSecondarySm}
-                  aria-label={`Open ${route.name}`}
-                  onClick={() => planner.openSaved(route)}
-                >
-                  Open
-                </button>
-                <button
-                  type="button"
-                  className={hubBtnSecondarySm}
-                  aria-label={`Delete ${route.name}`}
-                  onClick={() => {
-                    if (window.confirm(`Delete “${route.name}”?`)) void savedRoutes.remove(route.id);
-                  }}
-                >
-                  Delete
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </CollapsibleSection>
+  );
+}
+
+function SavedRouteRow({ planner, route }: { planner: RoutePlanner; route: SavedRoute }) {
+  const { current, openSaved, close } = planner.openRoute;
+  const isOpen = current?.id === route.id;
+  return (
+    <li
+      aria-current={isOpen || undefined}
+      className={`${hubListRow} ${isOpen ? "ring-1 ring-inset ring-app-accent" : ""}`}
+    >
+      <span className="min-w-0">
+        <span className="block truncate text-[11px] font-medium text-app-fg">{route.name}</span>
+        <span className={hubMeta}>{describe(route)}</span>
+      </span>
+      <span className="flex shrink-0 gap-1">
+        <button
+          type="button"
+          className={hubBtnSecondarySm}
+          aria-label={`Open ${route.name}`}
+          onClick={() => {
+            const discard = `Discard your changes to “${current?.name}”?`;
+            if (!current?.changed || window.confirm(discard)) openSaved(route);
+          }}
+        >
+          Open
+        </button>
+        <button
+          type="button"
+          className={hubBtnSecondarySm}
+          aria-label={`Delete ${route.name}`}
+          onClick={() => {
+            if (!window.confirm(`Delete “${route.name}”?`)) return;
+            if (isOpen) close();
+            void planner.savedRoutes.remove(route.id);
+          }}
+        >
+          Delete
+        </button>
+      </span>
+    </li>
+  );
+}
+
+/** Saves the draft, over the open route or as a new one. Remounts when the open route changes. */
+function SaveRouteForm({ planner }: { planner: RoutePlanner }) {
+  const { canPlan, progress } = planner;
+  const { current, save } = planner.openRoute;
+  const [name, setName] = useState(current?.name ?? "");
+  const [saving, setSaving] = useState(false);
+  const trimmed = name.trim();
+  const ready =
+    canPlan && Boolean(trimmed) && !saving && progress === null && !planner.savedRoutes.loading;
+  const changed = !current || current.changed || trimmed !== current.name;
+
+  const store = async (target: "same" | "new") => {
+    setSaving(true);
+    await save(trimmed, target);
+    setSaving(false);
+  };
+
+  return (
+    <form
+      className="space-y-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready && changed) void store(current ? "same" : "new");
+      }}
+    >
+      <label className="block text-[11px] font-medium text-app-fg">
+        {current ? "Name" : "Save this route as"}
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          className={hubInput}
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="submit"
+          className={`${hubBtnSecondarySm} disabled:opacity-50`}
+          disabled={!ready || !changed}
+        >
+          {current ? "Save changes" : "Save"}
+        </button>
+        {current ? (
+          <button
+            type="button"
+            className={`${hubBtnSecondarySm} disabled:opacity-50`}
+            disabled={!ready}
+            onClick={() => void store("new")}
+          >
+            Save as new
+          </button>
+        ) : null}
+        {current ? (
+          <span className={hubMeta}>{changed ? "Unsaved changes" : "All changes saved"}</span>
+        ) : null}
+      </div>
+    </form>
   );
 }

@@ -4,6 +4,7 @@ import {
   addAccountRoutes,
   deleteAccountRoute,
   fetchAccountRoutes,
+  updateAccountRoute,
 } from "@/lib/routePlanner/client";
 
 const fetchMock = vi.fn();
@@ -22,10 +23,21 @@ describe("account routes client", () => {
     fetchMock.mockImplementation(async () => Response.json({ routes: [] }));
     expect(await fetchAccountRoutes()).toEqual([]);
     await addAccountRoutes([]);
+    await updateAccountRoute({
+      id: "a b",
+      name: "x",
+      savedAt: "",
+      distanceM: null,
+      ascentM: null,
+      pts: [],
+      set: {},
+      route: null,
+    });
     await deleteAccountRoute("a/b");
     expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
       ["/api/routes", undefined],
       ["/api/routes", "POST"],
+      ["/api/routes/a%20b", "PUT"],
       ["/api/routes/a%2Fb", "DELETE"],
     ]);
   });

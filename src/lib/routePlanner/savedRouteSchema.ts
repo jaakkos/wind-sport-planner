@@ -2,14 +2,14 @@ import { z } from "zod";
 
 import { normalizeSavedRoute, type SavedRoute } from "./savedRoutes";
 
-/** Request body for saving routes in the account. */
+/** Validation and storage form of routes saved in the account. */
 
 export const MAX_ACCOUNT_ROUTES = 100;
 /** Bounds what one route can store. A 25 km search at full detail stays below this. */
 const MAX_LINE_POINTS = 20_000;
 const MAX_PLAN_POINTS = 500;
 
-const savedRouteSchema = z.unknown().transform((raw, ctx): SavedRoute => {
+export const savedRouteSchema = z.unknown().transform((raw, ctx): SavedRoute => {
   const route = normalizeSavedRoute(raw);
   if (
     !route ||
@@ -37,3 +37,8 @@ const savedRouteSchema = z.unknown().transform((raw, ctx): SavedRoute => {
 export const addRoutesSchema = z.object({
   routes: z.array(savedRouteSchema).min(1).max(MAX_ACCOUNT_ROUTES),
 });
+
+/** Database columns for a route. */
+export function savedRouteColumns({ id: _id, savedAt, name, distanceM, ascentM, ...plan }: SavedRoute) {
+  return { name, plan, distanceM, ascentM, savedAt: new Date(savedAt) };
+}

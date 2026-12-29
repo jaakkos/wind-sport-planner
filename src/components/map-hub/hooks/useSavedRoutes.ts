@@ -1,18 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 
 import {
   addAccountRoutes,
   deleteAccountRoute,
   fetchAccountRoutes,
+  updateAccountRoute,
 } from "@/lib/routePlanner/client";
 import {
   deleteSavedRoutes,
   listSavedRoutes,
   newestFirst,
   saveRoute,
+  updateSavedRoute,
   withIdentity,
   type NewSavedRoute,
   type SavedRoute,
@@ -31,11 +33,14 @@ export function useSavedRoutes() {
   const [account, setAccount] = useState<SavedRoute[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Counts changes made here, so a list requested before one does not undo it. */
+  const changesRef = useRef(0);
 
   useEffect(() => {
     if (!userId) return;
     let stale = false;
     const load = async () => {
+      const before = changesRef.current;
       let problem: string | null = null;
       const pending = listSavedRoutes();
       if (pending.length) {
@@ -47,20 +52,26 @@ export function useSavedRoutes() {
           problem = messageOf(err);
         }
       }
-      let routes: SavedRoute[] = [];
+      let routes: SavedRoute[] | null = null;
       try {
         routes = await fetchAccountRoutes();
       } catch (err) {
         problem = messageOf(err);
       }
       if (stale) return;
-      setAccount(routes);
+      if (routes && changesRef.current === before) setAccount(routes);
       setError(problem);
       setLoadedFor(userId);
     };
     void load();
+    // Pick up changes made on another device when coming back to this tab.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stale = true;
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [userId]);
 
@@ -72,19 +83,36 @@ export function useSavedRoutes() {
     return [...account, ...local.filter((r) => !inAccount.has(r.id))].sort(newestFirst);
   }, [userId, loadedFor, account, local]);
 
-  /** Returns where the route went, for the confirmation. Throws when it was not saved. */
-  const save = useCallback(
-    async (entry: NewSavedRoute): Promise<string> => {
-      if (!userId) {
-        setLocal(saveRoute(entry));
-        return "this browser";
-      }
+  /** Both return the stored route and where it is, and throw when it was not saved. */
+  const add = useCallback(
+    async (entry: NewSavedRoute) => {
       const route = withIdentity(entry);
+      if (!userId) {
+        setLocal(saveRoute(route));
+        return { route, place: "this browser" };
+      }
       await addAccountRoutes([route]);
+      changesRef.current += 1;
       setAccount((prev) => [route, ...prev]);
-      return "your account";
+      return { route, place: "your account" };
     },
     [userId],
+  );
+
+  const update = useCallback(
+    async (id: string, entry: NewSavedRoute) => {
+      const route = { ...withIdentity(entry), id };
+      if (local.some((r) => r.id === id)) {
+        setLocal(updateSavedRoute(route));
+        return { route, place: "this browser" };
+      }
+      if (!userId) throw new Error("This route was deleted. Save it as a new one.");
+      await updateAccountRoute(route);
+      changesRef.current += 1;
+      setAccount((prev) => [route, ...prev.filter((r) => r.id !== id)]);
+      return { route, place: "your account" };
+    },
+    [userId, local],
   );
 
   const remove = useCallback(
@@ -94,6 +122,7 @@ export function useSavedRoutes() {
         if (local.some((r) => r.id === id)) setLocal(deleteSavedRoutes([id]));
         if (!userId) return;
         await deleteAccountRoute(id);
+        changesRef.current += 1;
         setAccount((prev) => prev.filter((r) => r.id !== id));
       } catch (err) {
         setError(messageOf(err));
@@ -107,7 +136,8 @@ export function useSavedRoutes() {
     inAccount: userId !== null,
     loading: status === "loading" || (userId !== null && loadedFor !== userId),
     error,
-    save,
+    add,
+    update,
     remove,
   };
 }
