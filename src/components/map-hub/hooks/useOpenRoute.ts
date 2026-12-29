@@ -48,7 +48,8 @@ export function useOpenRoute({ draft, line, storage, showBlob, setNotice }: Args
       try {
         const series = line ? buildProfileSeries(line.path) : null;
         const entry = {
-          ...buildBlob(draft.points, draft.settings, line),
+          // The full line, so its length and climb stay the same when it is opened again.
+          ...buildBlob(draft.points, draft.settings, line, 0),
           name,
           distanceM: series ? Math.round(series.totalM) : null,
           ascentM: series ? Math.round(series.ascentM) : null,

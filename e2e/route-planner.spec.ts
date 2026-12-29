@@ -18,7 +18,9 @@ async function elevationTiff(url: string): Promise<Buffer> {
     for (let c = 0; c < width; c++) {
       const x = bbox[0] + ((c + 0.5) / width) * (bbox[2] - bbox[0]);
       const y = bbox[3] - ((r + 0.5) / height) * (bbox[3] - bbox[1]);
-      values[r * width + c] = 500 + 80 * Math.sin(x / 2500) + 80 * Math.cos(y / 2500);
+      // Small hills, so that the line found is not straight.
+      const hills = 25 * Math.sin(x / 300) * Math.cos(y / 300);
+      values[r * width + c] = 500 + 80 * Math.sin(x / 2500) + 80 * Math.cos(y / 2500) + hills;
     }
   }
   const tiff = await writeArrayBuffer(values, {
@@ -94,11 +96,15 @@ test.describe("Route planner", () => {
     });
     await expect(page.getByRole("button", { name: /GPX/ }).first()).toBeVisible();
 
+    const found = page.getByRole("list", { name: "Routes found" });
+    const planned = await found.innerText();
+
     await page.getByRole("textbox", { name: "Save this route as" }).fill("Test ridge");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.reload();
     await page.getByRole("tab", { name: "Route" }).click();
-    await expect(page.getByRole("button", { name: "Open Test ridge" })).toBeVisible();
+    await page.getByRole("button", { name: "Open Test ridge" }).click();
+    await expect(found).toHaveText(planned, { useInnerText: true });
   });
 
   test("adds points from map clicks", async ({ page }) => {
