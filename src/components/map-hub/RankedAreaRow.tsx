@@ -1,7 +1,9 @@
 "use client";
 
+import { hubBtnSecondarySm } from "@/components/map-hub/hubUi";
 import type { RankedPracticeArea } from "@/lib/heuristics/rankAreaTypes";
 import { windCompactSummary, windMultiPointSubtitle } from "@/lib/map/windFormat";
+import { isRoutable } from "@/lib/routePlanner/coverage";
 import { formatVisibilityM } from "@/lib/weather/formatVisibility";
 
 /**
@@ -11,19 +13,21 @@ export function RankedAreaRow({
   area: r,
   index,
   onSelect,
+  onRouteHere,
 }: {
   area: RankedPracticeArea;
   index: number;
   onSelect: (area: RankedPracticeArea) => void;
+  onRouteHere: (area: RankedPracticeArea) => void;
 }) {
   const visLabel = r.wind ? formatVisibilityM(r.wind.visibilityM) : "—";
   const mpSub = windMultiPointSubtitle(r.wind);
 
   return (
-    <li className="border-b border-app-border-subtle last:border-0">
+    <li className="flex items-center border-b border-app-border-subtle last:border-0">
       <button
         type="button"
-        className="w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-app-accent-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-app-accent"
+        className="min-w-0 flex-1 rounded-lg px-2 py-2 text-left transition-colors hover:bg-app-accent-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-app-accent"
         onClick={() => onSelect(r)}
       >
         <span className="flex items-start gap-2">
@@ -58,6 +62,16 @@ export function RankedAreaRow({
           </span>
         </span>
       </button>
+      {isRoutable(r.centroid.lat, r.centroid.lng) ? (
+        <button
+          type="button"
+          className={`${hubBtnSecondarySm} mr-1.5 shrink-0`}
+          title="Plan an ascent route that ends in this area"
+          onClick={() => onRouteHere(r)}
+        >
+          Route here
+        </button>
+      ) : null}
     </li>
   );
 }

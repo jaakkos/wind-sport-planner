@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 
 export const metadata: Metadata = {
-  title: "How scoring works",
+  title: "How scoring and routes work",
   description:
-    "How Fjell Lift ranks practice areas from forecast wind speed, gusts, direction, and your preferences.",
+    "How Fjell Lift ranks practice areas from the wind forecast and plans ski ascent routes from terrain data.",
 };
 
 export default function HelpPage() {
@@ -94,6 +94,67 @@ export default function HelpPage() {
               For example <strong>visibility</strong> may appear on labels for context but is{" "}
               <strong>not</strong> part of the numeric score. Terrain elevation affects which weather provider
               and elevation are used for the forecast, not a separate visibility term.
+            </p>
+          </section>
+        </div>
+
+        <h1
+          id="routes"
+          className="mt-12 scroll-mt-4 text-2xl font-semibold tracking-tight text-zinc-900"
+        >
+          How routes are planned
+        </h1>
+        <p className="mt-2 text-xs text-zinc-500">
+          Every route is an unverified draft, not a safe route. A gentle line can still cross
+          avalanche terrain. Check{" "}
+          <a
+            href="https://www.varsom.no/en/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            Varsom
+          </a>
+          , maps and the terrain itself, and make your own decisions.
+        </p>
+
+        <div className="mt-6 space-y-6">
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-zinc-900">What the planner does</h2>
+            <p>
+              The <strong>Route</strong> tab finds a gentle way up on skis between points on the map or
+              along a GPX track. It loads elevations from Kartverket and the steepness and avalanche
+              runout map from NVE, then searches for the line with the lowest cost inside your limits.
+              It works in <strong>Norway only</strong>, and one plan can span at most 25 km. The search
+              runs in your browser.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-zinc-900">Limits and preferences</h2>
+            <p>
+              <strong>Limits</strong> are never crossed: the corridor around your points, the steepest
+              skin track, ground slope, kick-turn and drop, and any NVE zone set to{" "}
+              <strong>Block</strong>. <strong>Preferences</strong> only make ground more expensive:
+              losing height, gullies, bumpy ground, and zones set to <strong>Prefer around</strong>.
+              These costs are planning weights, not an avalanche risk score.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-zinc-900">When no route is found</h2>
+            <p>
+              The planner never loosens a limit by itself. It names the point or the leg that is closed,
+              what closes it, and which settings to try.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-zinc-900">What routes leave out</h2>
+            <p>
+              Snow, weather, the avalanche forecast, cornices, ice, vegetation, streams, access rights
+              and the way down. Ground without an NVE marking is not cleared as safe. The wind forecast
+              for your areas does not affect the route either.
             </p>
           </section>
         </div>

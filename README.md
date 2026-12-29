@@ -50,7 +50,7 @@ Next.js app for kite skiing and kite surfing: **magic-link email auth** (Auth.js
 
 ## Map basemaps
 
-The map defaults to a **hybrid** raster stack: **OpenStreetMap** (detail to zoom 19) plus **OpenTopoMap** (contours, hill shading, vegetation tint; max zoom 17). Use the sidebar to switch to plain OSM, topo-only, or **Esri World Imagery** to read tree cover and clearings visually. **Click empty map** to query **elevation** (Open-Meteo) in a small panel.
+The map defaults to a **hybrid** raster stack: **OpenStreetMap** (detail to zoom 19) plus **OpenTopoMap** (contours, hill shading, vegetation tint; max zoom 17). Use the sidebar to switch to plain OSM, topo-only, **Kartverket topo** (Norway only), or **Esri World Imagery** to read tree cover and clearings visually. **Click empty map** to query **elevation** (Open-Meteo) in a small panel.
 
 Optional: set `NEXT_PUBLIC_MAPTILER_API_KEY` for **MapTiler Outdoor** (vector outdoor style). There is no numeric “forest density” grid in the app yet; topo shading and satellite imagery are the practical cues.
 
@@ -59,6 +59,14 @@ On `/map`, use **Draw area** to sketch kite spots; **Finish & save** stores them
 The **Forecast time** slider (hourly, up to five days ahead from a fixed “anchor” hour) refetches ranks from Open-Meteo; each area shows a **wind arrow** (shaft + head toward downwind) and a **text label** (speed, gust, direction from) at its centroid. Use **Now** to re-anchor the slider to the current hour.
 
 **Edit areas:** click a coloured polygon or use **Edit** in the forecast list. You can change sports, label preset, wind sectors (match sidebar optimal bearing or clear), **redraw boundary**, or delete the area.
+
+## Route planning (Norway)
+
+The **Route** tab plans a ski ascent between map points, to a ranked area (**Route here** in the forecast list) or along a GPX track. It came from [slakk](https://github.com/jaakkos/slakk). The browser loads elevations from Kartverket and steepness and avalanche runout from NVE, and an A\* search written in Rust runs as WebAssembly in a web worker. There is no server part and no API key. Routes are unverified drafts: they ignore snow, weather and avalanche conditions.
+
+The engine source is in [`crates/slakk-core`](crates/slakk-core). Its WebAssembly build is committed in `src/lib/routePlanner/wasm`, so running or deploying the app needs no Rust. After changing the crate, run `npm run build:route-wasm` and commit the output.
+
+Slakk share links open here too: replace `https://jaakkos.github.io/slakk/` with `https://fjelllift.com/map` and keep the part from `#`.
 
 ## Weather providers
 

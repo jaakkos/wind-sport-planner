@@ -22,6 +22,7 @@
   ],
   "ignore": [
     "src/generated/**",
+    "src/lib/routePlanner/wasm/**",
     "src/types/next-auth.d.ts"
   ],
   "ignoreDependencies": [

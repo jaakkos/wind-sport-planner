@@ -7,6 +7,8 @@ export type MapLayerTogglesState = {
   forecastSampleDots: boolean;
   /** Practice area name labels on the map. */
   areaLabels: boolean;
+  /** NVE steep slopes and avalanche runout (Norway) in every tab, not only Route. */
+  avalancheTerrain: boolean;
 };
 
 const MAP_LAYER_TOGGLES_STORAGE_KEY = "mapHub.layerOverlays";
@@ -16,6 +18,7 @@ export function defaultMapLayerToggles(): MapLayerTogglesState {
     windArrows: true,
     forecastSampleDots: true,
     areaLabels: true,
+    avalancheTerrain: false,
   };
 }
 
@@ -31,6 +34,8 @@ export function readMapLayerTogglesFromStorage(): MapLayerTogglesState {
       forecastSampleDots:
         typeof p.forecastSampleDots === "boolean" ? p.forecastSampleDots : base.forecastSampleDots,
       areaLabels: typeof p.areaLabels === "boolean" ? p.areaLabels : base.areaLabels,
+      avalancheTerrain:
+        typeof p.avalancheTerrain === "boolean" ? p.avalancheTerrain : base.avalancheTerrain,
     };
   } catch {
     return base;

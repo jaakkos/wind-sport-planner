@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Fjell Lift privacy notice and GDPR information.",
 };
 
-const LAST_UPDATED = "6 April 2026";
+const LAST_UPDATED = "29 December 2026";
 
 export default function PrivacyPage() {
   const controller = dataControllerLabel();
@@ -139,6 +139,12 @@ export default function PrivacyPage() {
                 <strong>Map &amp; weather providers</strong> when your browser loads tiles or when our
                 servers call forecast APIs such as Met.no, Yr.no, and Open-Meteo (typically location
                 coordinates without directly attaching your name to those calls).
+              </li>
+              <li>
+                <strong>Route planning</strong>: your browser asks Kartverket and NVE directly for
+                terrain and hazard maps of the area you plan in, and Kartverket for place names you
+                search. Routes, saved routes and uploaded GPX tracks stay in your browser. A share link
+                contains the route itself, so anyone with the link can see it.
               </li>
             </ul>
             <p>

@@ -12,6 +12,7 @@ const BASEMAP_LABELS: Record<BasemapId, string> = {
   osm: "OSM",
   topo: "Topo",
   satellite: "Satellite",
+  kartverket: "Kartverket topo",
   maptiler_outdoor: "MapTiler Outdoor",
 };
 

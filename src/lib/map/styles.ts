@@ -15,6 +15,21 @@ const ESRI_IMAGERY_TILES = [
   "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
 ];
 
+/** Kartverket topographic map (Norway only), served as WMS. */
+const KARTVERKET_TILES = [
+  `https://wms.geonorge.no/skwms1/wms.topo?${new URLSearchParams({
+    service: "WMS",
+    version: "1.3.0",
+    request: "GetMap",
+    layers: "topo",
+    styles: "",
+    format: "image/png",
+    crs: "EPSG:3857",
+    width: "512",
+    height: "512",
+  })}&bbox={bbox-epsg-3857}`,
+];
+
 const ATTRIBUTION =
   '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
 
@@ -31,7 +46,7 @@ const ATTRIB_ESRI =
  */
 const GLYPHS_URL = "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf";
 
-export type BasemapId = "osm" | "hybrid" | "topo" | "satellite" | "maptiler_outdoor";
+export type BasemapId = "osm" | "hybrid" | "topo" | "satellite" | "kartverket" | "maptiler_outdoor";
 
 export function maptilerOutdoorStyleUrl(): string | null {
   const key = process.env.NEXT_PUBLIC_MAPTILER_API_KEY?.trim();
@@ -64,6 +79,24 @@ export function buildRasterBasemapStyle(
         },
       },
       layers: [{ id: "esri", type: "raster", source: "esri" }],
+    };
+  }
+
+  if (basemap === "kartverket") {
+    return {
+      version: 8,
+      name: "kartverket",
+      glyphs: GLYPHS_URL,
+      sources: {
+        kartverket: {
+          type: "raster",
+          tiles: KARTVERKET_TILES,
+          tileSize: 512,
+          maxzoom: 18,
+          attribution: '© <a href="https://www.kartverket.no/">Kartverket</a>',
+        },
+      },
+      layers: [{ id: "kartverket-base", type: "raster", source: "kartverket" }],
     };
   }
 

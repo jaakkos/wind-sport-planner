@@ -78,6 +78,7 @@ describe("defaultMapLayerToggles", () => {
       windArrows: true,
       forecastSampleDots: true,
       areaLabels: true,
+      avalancheTerrain: false,
     });
   });
 });
@@ -101,6 +102,7 @@ describe("readMapLayerTogglesFromStorage", () => {
       windArrows: false,
       forecastSampleDots: true,
       areaLabels: false,
+      avalancheTerrain: false,
     });
   });
 
@@ -119,12 +121,14 @@ describe("writeMapLayerTogglesToStorage", () => {
       windArrows: false,
       forecastSampleDots: true,
       areaLabels: false,
+      avalancheTerrain: false,
     });
     expect(storage.getItem(STORAGE_KEY)).toBe(
       JSON.stringify({
         windArrows: false,
         forecastSampleDots: true,
         areaLabels: false,
+        avalancheTerrain: false,
       }),
     );
   });
@@ -134,6 +138,7 @@ describe("writeMapLayerTogglesToStorage", () => {
       windArrows: false,
       forecastSampleDots: false,
       areaLabels: true,
+      avalancheTerrain: true,
     };
     writeMapLayerTogglesToStorage(next);
     expect(readMapLayerTogglesFromStorage()).toEqual(next);
