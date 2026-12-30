@@ -12,7 +12,7 @@ Coolify was retired on 2026-11-14. Infra/ops details (nodes, DNS, 1Password, bac
 | Immutable tag | full git SHA, pushed by CI **Publish GHCR image** on every green push to `main` |
 | `main` | moving tag for the `main` tip (convenience only, never deployed) |
 | `production` | moving tag that production follows; moved **only** by the **Deploy production** workflow |
-| Dockerfile | repo root; Next.js `output: "standalone"` |
+| Dockerfile | repo root; Alpine, Next.js `output: "standalone"`. Has a shell and BusyBox `wget`, but no `curl` or `npm`. `scripts/trace-prisma-cli.mjs` picks the Prisma files that `migrate deploy` needs |
 | Entrypoint | `prisma migrate deploy` then `node server.js` |
 | Health | `GET /` (readiness and liveness probes), port `3000` |
 
