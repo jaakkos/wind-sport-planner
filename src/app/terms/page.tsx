@@ -98,8 +98,9 @@ export default function TermsPage() {
             <h2 className="text-lg font-semibold text-zinc-900">6. Weather &amp; map data</h2>
             <p>
               Forecasts and map layers come from third parties (e.g. Norwegian Meteorological Institute /
-              Met.no, Open-Meteo, OpenStreetMap, optional MapTiler). They are provided for information
-              only. You are solely responsible
+              Met.no, Open-Meteo, OpenStreetMap, Kartverket, the Norwegian Polar Institute, swisstopo,
+              optional MapTiler). They are provided for information only, and sea charts shown here are
+              not for navigation. You are solely responsible
               for decisions made in the field; the operator does not guarantee accuracy, availability,
               or fitness for any purpose.
             </p>

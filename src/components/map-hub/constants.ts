@@ -48,6 +48,7 @@ export const DEFAULT_TOOL_SECTIONS: Record<ToolSectionKey, boolean> = {
 export type SidebarTab = "plan" | "route" | "map" | "you";
 
 export const SIDEBAR_TAB_STORAGE = "fjelllift-sidebar-tab";
+export const BASEMAP_STORAGE = "fjelllift-basemap";
 
 export function toolKeysForTab(tab: SidebarTab): ToolSectionKey[] {
   switch (tab) {

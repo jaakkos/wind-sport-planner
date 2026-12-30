@@ -1,20 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { BASEMAP_STORAGE } from "@/components/map-hub/constants";
+import { findNationalBasemap, type NationalBasemapId } from "@/lib/map/nationalBasemaps";
 import {
   buildRasterBasemapStyle,
   maptilerOutdoorStyleUrl,
   type BasemapId,
 } from "@/lib/map/styles";
 
-const BASEMAP_LABELS: Record<BasemapId, string> = {
+const BASEMAP_LABELS: Record<Exclude<BasemapId, NationalBasemapId>, string> = {
   hybrid: "Hybrid",
   osm: "OSM",
   topo: "Topo",
   satellite: "Satellite",
-  kartverket: "Kartverket topo",
   maptiler_outdoor: "MapTiler Outdoor",
 };
+
+function basemapLabel(id: string): string | undefined {
+  return Object.hasOwn(BASEMAP_LABELS, id)
+    ? BASEMAP_LABELS[id as keyof typeof BASEMAP_LABELS]
+    : findNationalBasemap(id)?.label;
+}
 
 /**
  * Owns basemap selection and the relief overlay opacity, and exposes the
@@ -23,6 +30,9 @@ const BASEMAP_LABELS: Record<BasemapId, string> = {
  *
  * The MapTiler outdoor style URL is resolved lazily; if no key is configured
  * we fall back to the hybrid raster style.
+ *
+ * The chosen basemap is kept in localStorage; the first render uses the
+ * SSR-safe default and the stored choice is applied in an effect.
  */
 export function useBasemap(): {
   basemap: BasemapId;
@@ -36,6 +46,24 @@ export function useBasemap(): {
   const [basemap, setBasemap] = useState<BasemapId>("hybrid");
   const [reliefOpacity, setReliefOpacity] = useState(0.42);
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(BASEMAP_STORAGE);
+      if (raw && basemapLabel(raw)) setBasemap(raw as BasemapId);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const chooseBasemap = useCallback((id: BasemapId) => {
+    setBasemap(id);
+    try {
+      localStorage.setItem(BASEMAP_STORAGE, id);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const mapStyle = useMemo(() => {
     if (basemap === "maptiler_outdoor") {
       const url = maptilerOutdoorStyleUrl();
@@ -45,7 +73,7 @@ export function useBasemap(): {
     return buildRasterBasemapStyle(basemap, reliefOpacity);
   }, [basemap, reliefOpacity]);
 
-  const summary = useMemo(() => BASEMAP_LABELS[basemap] ?? basemap, [basemap]);
+  const summary = basemapLabel(basemap) ?? basemap;
 
   const hasMaptilerKey = Boolean(
     typeof process !== "undefined" && process.env.NEXT_PUBLIC_MAPTILER_API_KEY,
@@ -53,7 +81,7 @@ export function useBasemap(): {
 
   return {
     basemap,
-    setBasemap,
+    setBasemap: chooseBasemap,
     reliefOpacity,
     setReliefOpacity,
     mapStyle,
