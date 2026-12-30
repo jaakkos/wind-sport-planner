@@ -1,4 +1,5 @@
 import type { StyleSpecification } from "maplibre-gl";
+import { findNationalBasemap, type NationalBasemapId } from "@/lib/map/nationalBasemaps";
 
 /** Standard OSM carto — roads, paths, place names (zoom to 19). */
 const OSM_TILES = ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"];
@@ -13,21 +14,6 @@ const OPENTOPO_TILES = [
 /** Esri World Imagery — useful to judge forest vs fields / ice (subject to Esri terms). */
 const ESRI_IMAGERY_TILES = [
   "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-];
-
-/** Kartverket topographic map (Norway only), served as WMS. */
-const KARTVERKET_TILES = [
-  `https://wms.geonorge.no/skwms1/wms.topo?${new URLSearchParams({
-    service: "WMS",
-    version: "1.3.0",
-    request: "GetMap",
-    layers: "topo",
-    styles: "",
-    format: "image/png",
-    crs: "EPSG:3857",
-    width: "512",
-    height: "512",
-  })}&bbox={bbox-epsg-3857}`,
 ];
 
 const ATTRIBUTION =
@@ -46,7 +32,13 @@ const ATTRIB_ESRI =
  */
 const GLYPHS_URL = "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf";
 
-export type BasemapId = "osm" | "hybrid" | "topo" | "satellite" | "kartverket" | "maptiler_outdoor";
+export type BasemapId =
+  | "osm"
+  | "hybrid"
+  | "topo"
+  | "satellite"
+  | "maptiler_outdoor"
+  | NationalBasemapId;
 
 export function maptilerOutdoorStyleUrl(): string | null {
   const key = process.env.NEXT_PUBLIC_MAPTILER_API_KEY?.trim();
@@ -82,21 +74,28 @@ export function buildRasterBasemapStyle(
     };
   }
 
-  if (basemap === "kartverket") {
+  // National maps cover one country, so OpenTopoMap fills in everywhere else.
+  const national = findNationalBasemap(basemap);
+  if (national) {
     return {
       version: 8,
-      name: "kartverket",
+      name: national.id,
       glyphs: GLYPHS_URL,
       sources: {
-        kartverket: {
+        opentopo: {
           type: "raster",
-          tiles: KARTVERKET_TILES,
-          tileSize: 512,
-          maxzoom: 18,
-          attribution: '© <a href="https://www.kartverket.no/">Kartverket</a>',
+          tiles: OPENTOPO_TILES,
+          tileSize: 256,
+          maxzoom: 17,
+          attribution: ATTRIB_TOPO,
         },
+        ...national.sources,
       },
-      layers: [{ id: "kartverket-base", type: "raster", source: "kartverket" }],
+      layers: ["opentopo", ...Object.keys(national.sources)].map((source) => ({
+        id: `${source}-base`,
+        type: "raster" as const,
+        source,
+      })),
     };
   }
 

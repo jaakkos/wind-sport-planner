@@ -4,7 +4,10 @@ import { CollapsibleSection } from "@/components/map-hub/CollapsibleSection";
 import { MapLayerOverlaysSection } from "@/components/map-hub/MapLayerOverlaysSection";
 import type { ToolSectionKey } from "@/components/map-hub/constants";
 import type { MapLayerTogglesState } from "@/lib/map/mapLayerToggles";
+import { NATIONAL_BASEMAPS } from "@/lib/map/nationalBasemaps";
 import { type BasemapId } from "@/lib/map/styles";
+
+const NATIONAL_COUNTRIES = [...new Set(NATIONAL_BASEMAPS.map((b) => b.country))];
 
 type Props = {
   basemap: BasemapId;
@@ -51,19 +54,30 @@ export function MapTab({
             onChange={(e) => setBasemap(e.target.value as BasemapId)}
             className="w-full rounded-xl border border-app-border-subtle bg-app-surface px-3 py-2 text-sm text-app-fg focus:border-app-accent focus:outline-none focus:ring-2 focus:ring-app-accent/20"
           >
-            <option value="hybrid">Hybrid — OSM detail + topo relief &amp; contours</option>
-            <option value="osm">OSM — maximum road/path detail</option>
-            <option value="topo">Topo — contours &amp; terrain (OpenTopoMap)</option>
-            <option value="kartverket">Kartverket — detailed topo map (Norway only)</option>
-            <option value="satellite">Satellite — tree cover vs clearings (Esri)</option>
-            {hasMaptilerKey ? (
-              <option value="maptiler_outdoor">MapTiler Outdoor (API key)</option>
-            ) : null}
+            <optgroup label="Worldwide">
+              <option value="hybrid">Hybrid — OSM detail + topo relief &amp; contours</option>
+              <option value="osm">OSM — maximum road/path detail</option>
+              <option value="topo">Topo — contours &amp; terrain (OpenTopoMap)</option>
+              <option value="satellite">Satellite — tree cover vs clearings (Esri)</option>
+              {hasMaptilerKey ? (
+                <option value="maptiler_outdoor">MapTiler Outdoor (API key)</option>
+              ) : null}
+            </optgroup>
+            {NATIONAL_COUNTRIES.map((country) => (
+              <optgroup key={country} label={country}>
+                {NATIONAL_BASEMAPS.filter((b) => b.country === country).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.optionLabel}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select>
           <p className="text-[11px] leading-snug text-app-fg-subtle">
             <strong>Height:</strong> click the map for elevation (Open-Meteo).{" "}
             <strong>Forest / openness:</strong> use <em>Topo</em> or <em>Hybrid</em> for wooded
-            shading and relief; <em>Satellite</em> shows tree cover visually.
+            shading and relief; <em>Satellite</em> shows tree cover visually.{" "}
+            <strong>Country maps</strong> are the official ones; elsewhere you see OpenTopoMap.
           </p>
         </label>
         {(basemap === "hybrid" || (basemap === "maptiler_outdoor" && !hasMaptilerKey)) && (
