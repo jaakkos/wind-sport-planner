@@ -30,7 +30,8 @@
     "eslint-config-prettier",
     "prettier",
     "tailwindcss",
-    "postcss"
+    "postcss",
+    "typescript-6"
   ],
   "next": true,
   "vitest": true,

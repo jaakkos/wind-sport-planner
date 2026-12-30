@@ -14,9 +14,9 @@ updates:
       - dependency-name: "nodemailer"
         update-types:
           - "version-update:semver-major"
-      # typescript-eslint needs the TypeScript 6 API (peer range <6.1.0). TypeScript 7 is installed
-      # beside it as @typescript/native; drop this once typescript-eslint supports 7.
-      - dependency-name: "typescript"
+      # TypeScript 6 compiler API for the lint tools, beside TypeScript 7 (see AGENTS.md). A 7.x
+      # here would break them; drop this together with the typescript-6 package.
+      - dependency-name: "typescript-6"
         update-types:
           - "version-update:semver-major"
   - package-ecosystem: "github-actions"
