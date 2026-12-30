@@ -1,9 +1,12 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import eslintReact from "@eslint-react/eslint-plugin";
 import reactHooks from "eslint-plugin-react-hooks";
 import nextPlugin from "@next/eslint-plugin-next";
-import tseslint from "typescript-eslint";
 import globals from "globals";
+import "./scripts/use-typescript-6-api.mjs";
+
+// Loaded dynamically so that they resolve `typescript` after the hook above is in place.
+const { default: eslintReact } = await import("@eslint-react/eslint-plugin");
+const { default: tseslint } = await import("typescript-eslint");
 
 const eslintConfig = defineConfig([
   {

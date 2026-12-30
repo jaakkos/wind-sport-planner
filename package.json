@@ -12,7 +12,7 @@
     "build": "node scripts/ensure-node-version.mjs && prisma generate && next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && node node_modules/@typescript/native/bin/tsc --noEmit",
+    "typecheck": "next typegen && node node_modules/typescript/bin/tsc --noEmit",
     "postinstall": "node scripts/ensure-node-version.mjs && prisma generate",
     "db:migrate": "node scripts/ensure-node-version.mjs && prisma migrate deploy",
     "db:dev": "node scripts/ensure-node-version.mjs && prisma migrate dev",
@@ -26,7 +26,7 @@
     "playwright:install": "playwright install chromium",
     "build:route-wasm": "bash scripts/build-route-wasm.sh",
     "audit:dead": "knip",
-    "audit:cycles": "madge --circular --extensions ts,tsx --exclude '^generated/' src"
+    "audit:cycles": "node --import ./scripts/use-typescript-6-api.mjs node_modules/madge/bin/cli.js --circular --extensions ts,tsx --exclude '^generated/' src"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
@@ -58,7 +58,6 @@
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@typescript/native": "npm:typescript@^7.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "dotenv": "^18.0.10",
     "eslint": "^10",
@@ -69,7 +68,8 @@
     "madge": "^8.0.0",
     "prettier": "^3.9.6",
     "tailwindcss": "^4",
-    "typescript": "^6",
+    "typescript": "^7.1.2",
+    "typescript-6": "npm:typescript@^6.0.3",
     "typescript-eslint": "^8.77.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
