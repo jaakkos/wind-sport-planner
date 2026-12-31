@@ -2,17 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/app/**/{page,layout,route,not-found,error,loading,template,default}.{ts,tsx}",
-    "src/middleware.ts",
     "src/auth.ts",
     "tests/**/*.test.ts",
     "e2e/**/*.spec.ts",
-    "scripts/**/*.{mjs,ts}",
-    "next.config.ts",
-    "playwright.config.ts",
-    "vitest.config.mts",
-    "eslint.config.mjs",
-    "postcss.config.mjs",
-    "prisma.config.ts"
+    "scripts/**/*.{mjs,ts}"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
@@ -20,17 +13,10 @@
     "e2e/**/*.ts",
     "scripts/**/*.{mjs,ts}"
   ],
-  "ignore": [
-    "src/generated/**",
-    "src/lib/routePlanner/wasm/**",
-    "src/types/next-auth.d.ts"
-  ],
   "ignoreDependencies": [
-    "pg",
     "eslint-config-prettier",
     "prettier",
     "tailwindcss",
-    "postcss",
     "typescript-6"
   ],
   "next": true,
