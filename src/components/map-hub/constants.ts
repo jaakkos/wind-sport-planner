@@ -52,6 +52,8 @@ export type SidebarTab = "plan" | "route" | "map" | "you";
 
 export const SIDEBAR_TAB_STORAGE = "fjelllift-sidebar-tab";
 export const BASEMAP_STORAGE = "fjelllift-basemap";
+/** Id of the user whose account does not have the stored basemap yet. */
+export const BASEMAP_UNSAVED_STORAGE = "fjelllift-basemap-unsaved";
 
 export function toolKeysForTab(tab: SidebarTab): ToolSectionKey[] {
   switch (tab) {

@@ -271,5 +271,20 @@ describe.skipIf(!url)("database", () => {
       await prefs.PATCH(req("PATCH", { kiteski: null }));
       expect((await (await prefs.GET()).json()).doc).toBeNull();
     });
+
+    it("keeps each user's basemap", async () => {
+      const basemap = await import("@/app/api/user/basemap/route");
+      const saved = async () => (await (await basemap.GET()).json()).basemap;
+      signedInAs = owner;
+      expect(await saved()).toBeNull();
+      expect((await basemap.PUT(req("PUT", { basemap: "kartverket" }))).status).toBe(200);
+      expect((await basemap.PUT(req("PUT", { basemap: "nope" }))).status).toBe(400);
+      expect(await saved()).toBe("kartverket");
+      signedInAs = other;
+      expect(await saved()).toBeNull();
+      signedInAs = null;
+      expect((await basemap.GET()).status).toBe(401);
+      expect((await basemap.PUT(req("PUT", { basemap: "osm" }))).status).toBe(401);
+    });
   });
 });

@@ -1,34 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { Client } from "pg";
+import { expect, test, type Page } from "@playwright/test";
 
-/** Saved routes in the account. Signs in by adding a session to the test database. */
+import { blockOutside, createSession, deleteTestUsers, signIn } from "./account";
 
-const db = () => new Client({ connectionString: process.env.DATABASE_URL });
-const userIds: string[] = [];
-
-async function createSession(): Promise<string> {
-  const userId = `e2e-${randomUUID()}`;
-  const token = randomUUID();
-  userIds.push(userId);
-  const client = db();
-  await client.connect();
-  await client.query(`INSERT INTO "User" (id, email) VALUES ($1, $2)`, [
-    userId,
-    `${userId}@example.test`,
-  ]);
-  await client.query(
-    `INSERT INTO "Session" (id, "sessionToken", "userId", expires) VALUES ($1, $2, $3, now() + interval '1 hour')`,
-    [randomUUID(), token, userId],
-  );
-  await client.end();
-  return token;
-}
-
-const signIn = (context: BrowserContext, token: string, baseURL: string) =>
-  context.addCookies([{ name: "authjs.session-token", value: token, url: baseURL }]);
-
-const blockOutside = (page: Page) => page.route(/^https:\/\//, (route) => route.abort());
+/** Saved routes in the account. */
 
 const plan = { v: 1, pts: [[69.6, 18.9], [69.606, 18.915]], set: {} };
 const shareLink = `/map#s=u${Buffer.from(JSON.stringify(plan)).toString("base64url")}`;
@@ -44,12 +19,7 @@ async function openSavedRoutes(page: Page) {
   await page.getByRole("tab", { name: "Route" }).click();
 }
 
-test.afterAll(async () => {
-  const client = db();
-  await client.connect();
-  await client.query(`DELETE FROM "User" WHERE id = ANY($1)`, [userIds]);
-  await client.end();
-});
+test.afterAll(deleteTestUsers);
 
 test("saved routes follow the account", async ({ page, context, browser, baseURL }) => {
   const token = await createSession();

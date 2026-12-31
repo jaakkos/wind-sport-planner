@@ -91,6 +91,11 @@ export default function PrivacyPage() {
                 preferences, public/private flags, and session experience entries you create.
               </li>
               <li>
+                <strong>Map choice:</strong> the map background you pick while signed in, so that your
+                other devices show the same one. If you have none yet, the one picked in this browser is
+                saved when you sign in.
+              </li>
+              <li>
                 <strong>Saved routes:</strong> the name, points, settings and line of each route you save
                 while signed in. Only you can see them, unless you make a route public. Anyone can then see
                 and copy it, without your name, and copies stay if you make it private again. Routes you saved in the browser move to your
