@@ -13,6 +13,8 @@ model User {
   image         String?
   /** Per-sport wind bands & scoring weights for forecast ranking (JSON). */
   rankingPreferences Json?
+  /** Chosen map background (BasemapId in src/lib/map/styles.ts). */
+  basemap String?
 
   accounts           Account[]
   sessions           Session[]
