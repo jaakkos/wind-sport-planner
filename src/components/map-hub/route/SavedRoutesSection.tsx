@@ -11,19 +11,8 @@ import {
   hubListRow,
   hubMeta,
 } from "@/components/map-hub/hubUi";
-import type { SavedRoute } from "@/lib/routePlanner/savedRoutes";
-
-function describe(route: SavedRoute): string {
-  const parts =
-    route.distanceM !== null
-      ? [`${(route.distanceM / 1000).toFixed(2)} km`, `${route.ascentM ?? 0} m up`]
-      : [`${route.pts.length} points, not planned`];
-  const saved = new Date(route.savedAt);
-  if (Number.isFinite(saved.getTime())) {
-    parts.push(saved.toLocaleDateString(undefined, { month: "short", day: "numeric" }));
-  }
-  return parts.join(", ");
-}
+import { confirmDiscard, describeRoute } from "@/components/map-hub/route/routeRow";
+import type { OwnRoute } from "@/lib/routePlanner/savedRoutes";
 
 export function SavedRoutesSection({
   planner,
@@ -69,7 +58,7 @@ export function SavedRoutesSection({
       )}
       <p className={hubMeta}>
         {inAccount ? (
-          "Saved in your account, so they are on every device you sign in on. Only you can see them."
+          "Saved in your account, so they are on every device you sign in on. Only you can see them, unless you make one public."
         ) : (
           <>
             Saved routes stay in this browser.{" "}
@@ -84,17 +73,20 @@ export function SavedRoutesSection({
   );
 }
 
-function SavedRouteRow({ planner, route }: { planner: RoutePlanner; route: SavedRoute }) {
+function SavedRouteRow({ planner, route }: { planner: RoutePlanner; route: OwnRoute }) {
   const { current, openSaved, close } = planner.openRoute;
   const isOpen = current?.id === route.id;
   return (
     <li
       aria-current={isOpen || undefined}
-      className={`${hubListRow} ${isOpen ? "ring-1 ring-inset ring-app-accent" : ""}`}
+      className={`${hubListRow} flex-wrap ${isOpen ? "ring-1 ring-inset ring-app-accent" : ""}`}
     >
-      <span className="min-w-0">
+      <span className="w-full min-w-0">
         <span className="block truncate text-[11px] font-medium text-app-fg">{route.name}</span>
-        <span className={hubMeta}>{describe(route)}</span>
+        <span className={hubMeta}>
+          {route.isPublic ? <strong>Public, </strong> : null}
+          {describeRoute(route, `${route.pts.length} points, not planned`)}
+        </span>
       </span>
       <span className="flex shrink-0 gap-1">
         <button
@@ -102,12 +94,26 @@ function SavedRouteRow({ planner, route }: { planner: RoutePlanner; route: Saved
           className={hubBtnSecondarySm}
           aria-label={`Open ${route.name}`}
           onClick={() => {
-            const discard = `Discard your changes to “${current?.name}”?`;
-            if (!current?.changed || window.confirm(discard)) openSaved(route);
+            if (confirmDiscard(current)) openSaved(route);
           }}
         >
           Open
         </button>
+        {route.isPublic === undefined ? null : (
+          <button
+            type="button"
+            className={hubBtnSecondarySm}
+            aria-label={`Make ${route.name} ${route.isPublic ? "private" : "public"}`}
+            onClick={() => {
+              const publish = `Make “${route.name}” public? Anyone can see and copy it, also without an account. Your name is not shown.`;
+              if (route.isPublic || window.confirm(publish)) {
+                void planner.savedRoutes.setPublic(route.id, !route.isPublic);
+              }
+            }}
+          >
+            {route.isPublic ? "Make private" : "Make public"}
+          </button>
+        )}
         <button
           type="button"
           className={hubBtnSecondarySm}

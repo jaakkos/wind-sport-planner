@@ -10,6 +10,14 @@ export type SavedRoute = RouteBlob & {
   ascentM: number | null;
 };
 
+/** A route in the list of the person who saved it. `isPublic` is only set for routes in the account. */
+export type OwnRoute = SavedRoute & { isPublic?: boolean };
+
+/** Another person's public route, as listed. Its points and line are fetched when it is opened. */
+export type PublicRouteSummary = Pick<SavedRoute, "name" | "savedAt" | "distanceM" | "ascentM"> & {
+  publicId: string;
+};
+
 type RouteStorage = Pick<Storage, "getItem" | "setItem">;
 
 export type NewSavedRoute = Omit<SavedRoute, "id" | "savedAt">;

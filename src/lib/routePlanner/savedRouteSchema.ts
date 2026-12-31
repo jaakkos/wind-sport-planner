@@ -38,7 +38,9 @@ export const addRoutesSchema = z.object({
   routes: z.array(savedRouteSchema).min(1).max(MAX_ACCOUNT_ROUTES),
 });
 
-/** Database columns for a route. */
+export const routeVisibilitySchema = z.object({ isPublic: z.boolean() });
+
+/** Database columns for a route. Never `publicId`: saving does not change who can see a route. */
 export function savedRouteColumns({ id: _id, savedAt, name, distanceM, ascentM, ...plan }: SavedRoute) {
   return { name, plan, distanceM, ascentM, savedAt: new Date(savedAt) };
 }

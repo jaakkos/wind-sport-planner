@@ -68,11 +68,15 @@ try {
     console.log("Signed the existing Prisma 7 database");
   }
   const contract = readContract("src/prisma/contract.json");
-  const { migrationsApplied } = unwrap(
-    await client.migrate({ contract, invocation, migrationsDir }),
-    "Migration",
-  );
-  console.log(migrationsApplied === 0 ? "Database is up to date" : `Applied ${migrationsApplied} migration(s)`);
+  const result = await client.migrate({ contract, invocation, migrationsDir });
+  if (!result.ok && result.failure.code === "MIGRATION.SIGNATURE_NOT_IN_GRAPH") {
+    // A newer image migrated the database before a rollback to this one. Migrations are
+    // expand/contract, so this version still works with the newer tables.
+    console.warn("The database is at a migration this version does not have. Starting without migrating.");
+  } else {
+    const { migrationsApplied } = unwrap(result, "Migration");
+    console.log(migrationsApplied === 0 ? "Database is up to date" : `Applied ${migrationsApplied} migration(s)`);
+  }
 } finally {
   await client.close();
 }

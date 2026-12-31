@@ -137,3 +137,39 @@ test("saved routes are private to their owner", async ({ playwright, baseURL }) 
   const many = Array.from({ length: 100 }, () => ({ ...route, id: randomUUID() }));
   expect((await owner.post("/api/routes", { data: { routes: many } })).status()).toBe(409);
 });
+
+test("a public route can be opened and copied without an account", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  const name = `Open to all ${randomUUID().slice(0, 8)}`;
+  await signIn(context, await createSession(), baseURL!);
+  await blockOutside(page);
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto(shareLink);
+  await saveAs(page, name);
+  await page.getByRole("button", { name: `Make ${name} public` }).click();
+  await expect(page.getByRole("button", { name: `Make ${name} private` })).toBeVisible();
+
+  const second = await browser.newContext({ baseURL });
+  const visitor = await second.newPage();
+  await blockOutside(visitor);
+  await openSavedRoutes(visitor);
+  await visitor.getByRole("button", { name: `Open public route ${name}` }).click();
+  await expect(
+    visitor.getByRole("list", { name: "Route points" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await saveAs(visitor, "My copy");
+
+  await page.getByRole("button", { name: `Make ${name} private` }).click();
+  await expect(page.getByRole("button", { name: `Make ${name} public` })).toBeVisible();
+  const reloaded = visitor.waitForResponse("**/api/public-routes");
+  await openSavedRoutes(visitor);
+  await reloaded;
+  await expect(visitor.getByText("Loading public routes")).toHaveCount(0);
+  await expect(visitor.getByRole("button", { name: "Open My copy" })).toBeVisible();
+  await expect(visitor.getByRole("button", { name: `Open public route ${name}` })).toHaveCount(0);
+  await second.close();
+});

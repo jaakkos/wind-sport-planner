@@ -4,6 +4,7 @@ import type { ToolSectionKey } from "@/components/map-hub/constants";
 import type { RoutePlanner } from "@/components/map-hub/hooks/useRoutePlanner";
 import { RoutePlanCard } from "@/components/map-hub/route/RoutePlanCard";
 import { RoutePointsSection } from "@/components/map-hub/route/RoutePointsSection";
+import { PublicRoutesSection } from "@/components/map-hub/route/PublicRoutesSection";
 import { RouteProfilePanel } from "@/components/map-hub/route/RouteProfilePanel";
 import { settingFieldId } from "@/components/map-hub/route/RouteSettingFields";
 import {
@@ -53,6 +54,11 @@ export function RouteTab({
         planner={planner}
         open={open.routeSaved}
         onToggle={() => toggle("routeSaved")}
+      />
+      <PublicRoutesSection
+        planner={planner}
+        open={open.routePublic}
+        onToggle={() => toggle("routePublic")}
       />
       <RoutePointsSection
         planner={planner}

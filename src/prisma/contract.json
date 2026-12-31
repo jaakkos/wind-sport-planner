@@ -364,6 +364,13 @@
                   "kind": "scalar"
                 }
               },
+              "publicId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "savedAt": {
                 "nullable": false,
                 "type": {
@@ -416,6 +423,9 @@
                 },
                 "plan": {
                   "column": "plan"
+                },
+                "publicId": {
+                  "column": "publicId"
                 },
                 "savedAt": {
                   "column": "savedAt"
@@ -1179,6 +1189,11 @@
                   "dataType": "pg/jsonb",
                   "nullable": false
                 },
+                "publicId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "savedAt": {
                   "codecId": "pg/timestamp-date@1",
                   "dataType": "pg/timestamp",
@@ -1213,7 +1228,15 @@
                   }
                 }
               ],
-              "indexes": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "publicId"
+                  ],
+                  "name": "SavedRoute_publicId_key",
+                  "unique": true
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "userId",
@@ -1577,7 +1600,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "23b31bd4d5cf9305aa87ebaad3ffccb635d12043f35e176c27a2e9ea6fbdc710"
+    "storageHash": "9c0db86e6473ba645a126a7f10fc5bed02323423e6802aab72c13c9377282f85"
   },
   "execution": {
     "executionHash": "722b295dab73bb5db12e75ce71bfde8b31b0217b58904c94d496eb9f9764cb1e",

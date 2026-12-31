@@ -209,6 +209,59 @@ describe.skipIf(!url)("database", () => {
       expect(await names()).toEqual(["A2"]);
     });
 
+    it("shows a route to other people only while it is public", async () => {
+      const routes = await import("@/app/api/routes/route");
+      const route = await import("@/app/api/routes/[id]/route");
+      const publicRoutes = await import("@/app/api/public-routes/route");
+      const publicRoute = await import("@/app/api/public-routes/[publicId]/route");
+      const plan = { pts: [[25, 60], [25.1, 60.1]], set: {}, route: null, distanceM: 900, ascentM: 80 };
+      const mine = { ...plan, id: "pub", name: `Public ${run}`, savedAt: "2026-01-01T00:00:00.000Z" };
+      const listed = async () =>
+        (await (await publicRoutes.GET()).json()).routes.filter((r: { name: string }) => r.name.endsWith(run));
+      const setPublic = (isPublic: unknown) => route.PATCH(req("PATCH", { isPublic }), params("pub"));
+      const read = (publicId: string) =>
+        publicRoute.GET(req(), { params: Promise.resolve({ publicId }) });
+      const isPublic = async () =>
+        (await (await routes.GET()).json()).routes.find((r: { id: string }) => r.id === "pub").isPublic;
+
+      signedInAs = owner;
+      await routes.POST(req("POST", { routes: [{ ...mine, isPublic: true, publicId: "chosen" }] }));
+      expect(await isPublic()).toBe(false);
+      signedInAs = null;
+      expect(await listed()).toEqual([]);
+      expect((await read("pub")).status).toBe(404);
+      expect((await setPublic(true)).status).toBe(401);
+      signedInAs = other;
+      expect((await setPublic(true)).status).toBe(404);
+
+      signedInAs = owner;
+      expect((await setPublic("yes")).status).toBe(400);
+      expect((await setPublic(true)).status).toBe(200);
+      expect(await isPublic()).toBe(true);
+      expect(await listed()).toEqual([]);
+      // Saving changes keeps it public.
+      const renamed = { ...mine, name: `Renamed ${run}` };
+      expect((await route.PUT(req("PUT", renamed), params("pub"))).status).toBe(200);
+
+      let publicId = "";
+      for (const viewer of [other, null]) {
+        signedInAs = viewer;
+        const list = await listed();
+        expect(list).toEqual([
+          { publicId: expect.any(String), name: renamed.name, savedAt: mine.savedAt, distanceM: 900, ascentM: 80 },
+        ]);
+        publicId = list[0].publicId;
+        const body = await (await read(publicId)).json();
+        expect(body).toEqual({ route: { pts: plan.pts, set: expect.any(Object), route: null } });
+      }
+
+      signedInAs = owner;
+      expect((await setPublic(false)).status).toBe(200);
+      signedInAs = null;
+      expect(await listed()).toEqual([]);
+      expect((await read(publicId)).status).toBe(404);
+    });
+
     it("stores and clears ranking preferences", async () => {
       const prefs = await import("@/app/api/user/ranking-preferences/route");
       signedInAs = owner;

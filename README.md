@@ -62,7 +62,7 @@ The **Forecast time** slider (hourly, up to five days ahead from a fixed “anch
 
 ## Route planning (Norway)
 
-The **Route** tab plans a ski ascent between map points, to a ranked area (**Route here** in the forecast list) or along a GPX track. It came from [slakk](https://github.com/jaakkos/slakk). The browser loads elevations from Kartverket and steepness and avalanche runout from NVE, and an A\* search written in Rust runs as WebAssembly in a web worker. The search needs no server or API key. Saved routes are stored in the account when signed in, and in the browser otherwise. Routes are unverified drafts: they ignore snow, weather and avalanche conditions.
+The **Route** tab plans a ski ascent between map points, to a ranked area (**Route here** in the forecast list) or along a GPX track. It came from [slakk](https://github.com/jaakkos/slakk). The browser loads elevations from Kartverket and steepness and avalanche runout from NVE, and an A\* search written in Rust runs as WebAssembly in a web worker. The search needs no server or API key. Saved routes are stored in the account when signed in, and in the browser otherwise. They are private; the owner can make one in the account public, which lists it for everyone, without an account and without the owner’s name. Routes are unverified drafts: they ignore snow, weather and avalanche conditions.
 
 The engine source is in [`crates/slakk-core`](crates/slakk-core). Its WebAssembly build is committed in `src/lib/routePlanner/wasm`, so running or deploying the app needs no Rust. After changing the crate, run `npm run build:route-wasm` and commit the output.
 
@@ -98,6 +98,9 @@ PostGIS and **citext** are created by the initial Prisma migration (`createExten
 | GET | `/api/experiences?sport=` | List session experiences (optional sport filter) |
 | POST | `/api/experiences` | Log experience: `practiceAreaId`, `sport`, `occurredAt`, `sessionSuitability` — fills archive wind at area centroid |
 | DELETE | `/api/experiences/[id]` | Remove an experience |
+| GET/POST | `/api/routes` | List / add saved routes of the signed-in user |
+| PUT/PATCH/DELETE | `/api/routes/[id]` | Replace a saved route / set `isPublic` / delete it |
+| GET | `/api/public-routes`, `/api/public-routes/[publicId]` | List other people’s public routes / read one. No sign-in needed |
 | GET | `/api/forecast/rank` | Rank areas for `sport` + `at`; optional `optimalWindHalfWidthDeg` (5–90) scales direction match vs each area’s saved optimal / sectors. Forecast source in `breakdown.providerId`: `met_no` (Europe box, terrain via `altitudeM`) or `open_meteo`. `wind.visibilityM` when present (Open-Meteo) — not used in score |
 | GET | `/api/elevation?lat=&lng=` | Point elevation (m AMSL) via Open-Meteo |
 

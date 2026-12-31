@@ -130,7 +130,7 @@ model SessionExperience {
   @@index([userId, occurredAt])
 }
 
-/// Ascent route saved from the Route tab. Always private to its owner.
+/// Ascent route saved from the Route tab. Private to its owner unless `publicId` is set.
 model SavedRoute {
   /// Made by the browser, so sending the same route twice stores it once.
   id        String
@@ -141,6 +141,9 @@ model SavedRoute {
   distanceM Int?
   ascentM   Int?
   savedAt   DateTime
+  /// Address of a public route, made by the server. Anyone can view the route with it, also
+  /// without an account. Null when private.
+  publicId  String?   @unique
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
