@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/map/tiles/finland/[layer]/[z]/[x]/[y]/route";
-import { finlandTileUrl } from "@/lib/map/finlandTiles";
+import { finlandTilePlace } from "@/lib/map/finlandClip";
+import { parseFinlandTile } from "@/lib/map/finlandTiles";
+import sharp from "sharp";
 
 const HELSINKI = { layer: "topo", z: "10", x: "582", y: "296" };
+/** Tornio and Haparanda, with the border river between them. */
+const TORNIO = { layer: "topo", z: "10", x: "580", y: "260" };
 const get = (p = HELSINKI, headers?: HeadersInit) =>
   GET(new Request("http://localhost/tile", { headers }), { params: Promise.resolve(p) });
 
@@ -11,9 +15,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("finlandTileUrl", () => {
+describe("parseFinlandTile", () => {
   it("puts the row before the column", () => {
-    expect(finlandTileUrl(HELSINKI)).toBe(
+    expect(parseFinlandTile(HELSINKI)?.url).toBe(
       "https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts/1.0.0/maastokartta/default/WGS84_Pseudo-Mercator/10/296/582.png",
     );
   });
@@ -21,12 +25,12 @@ describe("finlandTileUrl", () => {
   it.each([
     { ...HELSINKI, layer: "ortokuva" },
     { ...HELSINKI, layer: "toString" },
-    { ...HELSINKI, z: "17" },
+    { ...HELSINKI, z: "19" },
     { ...HELSINKI, x: "../1" },
     { ...HELSINKI, x: "500" },
     { ...HELSINKI, y: "100" },
   ])("rejects %o", (tile) => {
-    expect(finlandTileUrl(tile)).toBeNull();
+    expect(parseFinlandTile(tile)).toBeNull();
   });
 });
 
@@ -47,6 +51,35 @@ describe("GET /api/map/tiles/finland", () => {
     expect(new Headers(init.headers).get("authorization")).toBe(`Basic ${btoa("secret:")}`);
   });
 
+  it("makes the Swedish side of a border tile see-through", async () => {
+    vi.stubEnv("MML_API_KEY", "secret");
+    const white = await sharp({
+      create: { width: 256, height: 256, channels: 3, background: "#fff" },
+    })
+      .png()
+      .toBuffer();
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response(new Uint8Array(white), { headers: { "content-type": "image/png" } }),
+    );
+    const res = await get(TORNIO);
+    const { data, info } = await sharp(await res.arrayBuffer())
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const alpha = (x: number, y: number) => data[(y * info.width + x) * info.channels + 3];
+    expect(alpha(2, 128)).toBe(0);
+    expect(alpha(253, 100)).toBe(255);
+  });
+
+  it("does not ask the service for tiles outside Finland", async () => {
+    vi.stubEnv("MML_API_KEY", "secret");
+    const upstream = vi.fn();
+    vi.stubGlobal("fetch", upstream);
+    expect((await get({ ...TORNIO, x: "570" })).status).toBe(200);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
   it("answers 404 without a key and 403 to other websites", async () => {
     vi.stubEnv("MML_API_KEY", "");
     expect((await get()).status).toBe(404);
@@ -61,5 +94,15 @@ describe("GET /api/map/tiles/finland", () => {
     const res = await get();
     expect(res.status).toBe(502);
     expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+describe("finlandTilePlace", () => {
+  it.each([
+    ["Tampere", 13, 4636, 2309, "inside"],
+    ["Luleå", 13, 4600, 2100, "outside"],
+    ["the whole country", 4, 9, 4, "border"],
+  ] as const)("knows where %s is", (_name, z, x, y, place) => {
+    expect(finlandTilePlace(z, x, y)).toBe(place);
   });
 });

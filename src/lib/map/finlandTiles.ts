@@ -10,7 +10,7 @@ const LAYERS = { topo: "maastokartta", light: "taustakartta" } as const;
 export type FinlandLayer = keyof typeof LAYERS;
 
 /** Deepest Web Mercator level of the open service. */
-export const FINLAND_MAX_ZOOM = 16;
+export const FINLAND_MAX_ZOOM = 18;
 
 /** [west, south, east, north] */
 export const FINLAND_BOUNDS: [number, number, number, number] = [19, 59.4, 31.7, 70.2];
@@ -33,13 +33,15 @@ function tileRow(lat: number, z: number): number {
   return Math.floor(((1 - mercator) / 2) * 2 ** z);
 }
 
-/** Upstream address of a tile, or null for an unknown layer or a tile outside Finland. */
-export function finlandTileUrl(p: {
+export type FinlandTile = { url: string; z: number; x: number; y: number };
+
+/** Upstream tile for a request, or null for an unknown layer or a tile far from Finland. */
+export function parseFinlandTile(p: {
   layer: string;
   z: string;
   x: string;
   y: string;
-}): string | null {
+}): FinlandTile | null {
   if (!Object.hasOwn(LAYERS, p.layer)) return null;
   if (![p.z, p.x, p.y].every((n) => /^\d{1,6}$/.test(n))) return null;
   const [z, x, y] = [Number(p.z), Number(p.x), Number(p.y)];
@@ -47,5 +49,6 @@ export function finlandTileUrl(p: {
   const [west, south, east, north] = FINLAND_BOUNDS;
   if (x < tileColumn(west, z) || x > tileColumn(east, z)) return null;
   if (y < tileRow(north, z) || y > tileRow(south, z)) return null;
-  return `${UPSTREAM}/${LAYERS[p.layer as FinlandLayer]}/default/WGS84_Pseudo-Mercator/${z}/${y}/${x}.png`;
+  const layer = LAYERS[p.layer as FinlandLayer];
+  return { url: `${UPSTREAM}/${layer}/default/WGS84_Pseudo-Mercator/${z}/${y}/${x}.png`, z, x, y };
 }
