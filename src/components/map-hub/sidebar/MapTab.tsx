@@ -4,16 +4,15 @@ import { CollapsibleSection } from "@/components/map-hub/CollapsibleSection";
 import { MapLayerOverlaysSection } from "@/components/map-hub/MapLayerOverlaysSection";
 import type { ToolSectionKey } from "@/components/map-hub/constants";
 import type { MapLayerTogglesState } from "@/lib/map/mapLayerToggles";
-import { NATIONAL_BASEMAPS } from "@/lib/map/nationalBasemaps";
+import type { NationalBasemap } from "@/lib/map/nationalBasemaps";
 import { type BasemapId } from "@/lib/map/styles";
-
-const NATIONAL_COUNTRIES = [...new Set(NATIONAL_BASEMAPS.map((b) => b.country))];
 
 type Props = {
   basemap: BasemapId;
   setBasemap: (id: BasemapId) => void;
   basemapSummary: string;
   hasMaptilerKey: boolean;
+  nationalBasemaps: NationalBasemap[];
   reliefOpacity: number;
   setReliefOpacity: (value: number) => void;
   mapLayerToggles: MapLayerTogglesState;
@@ -33,6 +32,7 @@ export function MapTab({
   setBasemap,
   basemapSummary,
   hasMaptilerKey,
+  nationalBasemaps,
   reliefOpacity,
   setReliefOpacity,
   mapLayerToggles,
@@ -40,6 +40,7 @@ export function MapTab({
   toolSectionsOpen,
   toggleToolSection,
 }: Props) {
+  const countries = [...new Set(nationalBasemaps.map((b) => b.country))];
   return (
     <>
       <CollapsibleSection
@@ -63,9 +64,9 @@ export function MapTab({
                 <option value="maptiler_outdoor">MapTiler Outdoor (API key)</option>
               ) : null}
             </optgroup>
-            {NATIONAL_COUNTRIES.map((country) => (
+            {countries.map((country) => (
               <optgroup key={country} label={country}>
-                {NATIONAL_BASEMAPS.filter((b) => b.country === country).map((b) => (
+                {nationalBasemaps.filter((b) => b.country === country).map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.optionLabel}
                   </option>

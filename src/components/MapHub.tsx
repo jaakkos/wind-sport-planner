@@ -36,7 +36,7 @@ import { Sidebar } from "@/components/map-hub/sidebar/Sidebar";
 import { YouTab } from "@/components/map-hub/sidebar/YouTab";
 import { useBasemap } from "@/components/map-hub/hooks/useBasemap";
 
-export function MapHub() {
+export function MapHub({ hasFinlandMaps }: { hasFinlandMaps: boolean }) {
   const { status } = useSession();
   const isAuthed = status === "authenticated";
   const sessionPending = status === "loading";
@@ -49,7 +49,8 @@ export function MapHub() {
     mapStyle,
     summary: basemapSummary,
     hasMaptilerKey,
-  } = useBasemap();
+    nationalBasemaps,
+  } = useBasemap(hasFinlandMaps);
   const [activeSport, setActiveSport] = useState<"kiteski" | "kitesurf">("kiteski");
   const {
     bundle,
@@ -339,6 +340,7 @@ export function MapHub() {
                 setBasemap={setBasemap}
                 basemapSummary={basemapSummary}
                 hasMaptilerKey={hasMaptilerKey}
+                nationalBasemaps={nationalBasemaps}
                 reliefOpacity={reliefOpacity}
                 setReliefOpacity={setReliefOpacity}
                 mapLayerToggles={mapLayerToggles}

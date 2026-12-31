@@ -27,3 +27,19 @@ test("switches to a national basemap and remembers it", async ({ page }) => {
   await expect(picker).toHaveValue("kartverket_raster");
   await expect.poll(asked("cache.kartverket.no/v1/wmts/1.0.0/toporaster/")).toBe(true);
 });
+
+test("asks our own server for the Finnish maps", async ({ page }) => {
+  await page.route(/^https:\/\//, (route) => route.abort());
+  const tiles: string[] = [];
+  await page.route("**/api/map/tiles/**", (route) => {
+    tiles.push(route.request().url());
+    return route.abort();
+  });
+
+  await page.goto("/map");
+  await page.getByRole("tab", { name: "Map" }).click();
+  await page.getByRole("button", { name: /^Basemap/ }).click();
+  const picker = page.getByRole("combobox").filter({ hasText: "Kartverket" });
+  await picker.selectOption("finland_topo");
+  await expect.poll(() => tiles.some((u) => u.includes("/finland/topo/"))).toBe(true);
+});

@@ -49,6 +49,7 @@ Non-secret values are in `apps/fjelllift/configmap.yaml`; secrets are SOPS-encry
 | `EMAIL_SERVER_USER` | `noreply@fjelllift.com` |
 | `EMAIL_SERVER_PASSWORD` | SMTP password — secret |
 | `EMAIL_FROM` | `Fjell Lift <noreply@fjelllift.com>` |
+| `MML_API_KEY` | Finnish maps (Maanmittauslaitos), optional; without it the picker leaves them out — secret |
 
 Do **not** set `RESEND_API_KEY` in production: Auth.js uses Resend whenever that key is present. Production mail is platform SMTP.
 

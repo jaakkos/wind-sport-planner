@@ -77,6 +77,14 @@ export function buildRasterBasemapStyle(
   // National maps cover one country, so OpenTopoMap fills in everywhere else.
   const national = findNationalBasemap(basemap);
   if (national) {
+    // MapLibre needs full addresses, also for tiles from our own server.
+    const origin = globalThis.location?.origin ?? "";
+    const sources = Object.fromEntries(
+      Object.entries(national.sources).map(([name, source]) => [
+        name,
+        { ...source, tiles: source.tiles?.map((t) => (t.startsWith("/") ? origin + t : t)) },
+      ]),
+    );
     return {
       version: 8,
       name: national.id,
@@ -89,9 +97,9 @@ export function buildRasterBasemapStyle(
           maxzoom: 17,
           attribution: ATTRIB_TOPO,
         },
-        ...national.sources,
+        ...sources,
       },
-      layers: ["opentopo", ...Object.keys(national.sources)].map((source) => ({
+      layers: ["opentopo", ...Object.keys(sources)].map((source) => ({
         id: `${source}-base`,
         type: "raster" as const,
         source,
