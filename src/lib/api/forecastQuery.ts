@@ -1,4 +1,4 @@
-import type { Sport } from "@/generated/prisma/client";
+import type { Sport } from "@/lib/dbTypes";
 import { NextResponse } from "next/server";
 
 /**

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Prisma 7+ requires a current Node.js (see package.json engines and prisma.io system requirements).
- * Wrong versions used to fail obscurely during `prisma generate` (ERR_REQUIRE_ESM / zeptomatch).
+ * Stops early when Node.js is older than package.json engines allows, because the errors that
+ * Prisma and the build tools give on an old version are hard to read.
  */
 const required = [26, 0, 0];
 const cur = process.version
@@ -17,7 +17,7 @@ const ok =
 
 if (!ok) {
   console.error(
-    `[fjelllift] Node.js >= ${ra}.${rb}.${rc} is required (Prisma 7 / project engines). Current: ${process.version}`,
+    `[fjelllift] Node.js >= ${ra}.${rb}.${rc} is required (project engines). Current: ${process.version}`,
   );
   console.error("Use the version in mise.toml (run `mise install` in the repo).");
   process.exit(1);

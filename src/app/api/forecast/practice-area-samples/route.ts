@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import prisma from "@/lib/prisma";
+import db from "@/lib/prisma";
 import { getPracticeAreaForecastSamples } from "@/lib/heuristics/practiceAreaForecastSamples";
 import { isErrorResponse } from "@/lib/api/handler";
 import {
@@ -7,6 +7,7 @@ import {
   parseOptimalWindHalfWidthDegParam,
   parseSportParam,
 } from "@/lib/api/forecastQuery";
+import { visibleAreasForSport } from "@/lib/practiceArea/queries";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
@@ -29,16 +30,7 @@ export async function GET(req: Request) {
   if (isErrorResponse(halfWRes)) return halfWRes;
   const { optimalMatchHalfWidthDeg } = halfWRes;
 
-  const area = await prisma.practiceArea.findFirst({
-    where: {
-      id: areaId,
-      sports: { has: sport },
-      OR:
-        uid != null
-          ? [{ userId: uid }, { isPublic: true }]
-          : [{ isPublic: true }],
-    },
-  });
+  const area = await visibleAreasForSport(uid, sport).where({ id: areaId }).first();
 
   if (!area) {
     return NextResponse.json({ error: "Practice area not found" }, { status: 404 });
@@ -46,10 +38,7 @@ export async function GET(req: Request) {
 
   let rankingPreferencesJson: unknown;
   if (uid) {
-    const u = await prisma.user.findUnique({
-      where: { id: uid },
-      select: { rankingPreferences: true },
-    });
+    const u = await db.orm.public.User.where({ id: uid }).select("rankingPreferences").first();
     rankingPreferencesJson = u?.rankingPreferences ?? undefined;
   }
 

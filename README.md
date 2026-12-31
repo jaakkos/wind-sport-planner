@@ -32,7 +32,7 @@ Next.js app for kite skiing and kite surfing: **magic-link email auth** (Auth.js
 4. Apply migrations:
 
    ```bash
-   npx prisma migrate deploy
+   npm run db:migrate
    ```
 
    For iterative schema work use `npm run db:dev` instead.
@@ -82,10 +82,10 @@ Summary:
 - Green CI on `main` publishes `ghcr.io/jaakkos/wind-sport-planner:<sha>`; nothing deploys automatically.
 - To ship, run **Actions → Deploy production** (optionally with a SHA). It retags that image as `:production`; Flux picks it up and rolls the app within a few minutes.
 - Rollback: run Deploy production with the previous SHA.
-- PostGIS is a CloudNativePG cluster; migrations run at container start (`prisma migrate deploy`).
+- PostGIS is a CloudNativePG cluster; migrations run at container start (`scripts/migrate-db.mjs`).
 - Public URL: **https://fjelllift.com**
 
-PostGIS and **citext** are created by the initial Prisma migration (`CREATE EXTENSION` in SQL).
+PostGIS and **citext** are created by the initial Prisma migration (`createExtension`).
 
 ## API summary
 
@@ -140,7 +140,7 @@ Config: [`vitest.config.mts`](vitest.config.mts), [`playwright.config.ts`](playw
 Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on **push** / **pull_request** to `main` or `master`, and **workflow_dispatch**:
 
 1. **PostGIS** service container  
-2. `npx prisma migrate deploy`  
+2. `npm run db:migrate`  
 3. **ESLint** → **Vitest with coverage** → **production `npm run build`**  
 4. **Playwright** (Chromium + system deps) against `next dev`  
 

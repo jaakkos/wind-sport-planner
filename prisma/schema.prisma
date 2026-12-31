@@ -1,9 +1,5 @@
-generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
-}
-
-// Prisma 7: connection URL for Migrate / CLI lives in prisma.config.ts (`datasource.url`), not here.
+// Prisma 7 schema syntax, read by Prisma 8 through `prisma7Schema` in prisma.config.ts, which
+// also holds the connection URL. Run `npm run db:dev` after a change.
 datasource db {
   provider = "postgresql"
 }

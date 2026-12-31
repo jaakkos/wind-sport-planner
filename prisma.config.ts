@@ -1,19 +1,20 @@
 import "dotenv/config";
-import { defineConfig } from "prisma/config";
+import citext from "@prisma/orm-postgres-contrib/citext/control";
+import {
+  defineConfig as ormConfig,
+  postgres15,
+  postgresDriver,
+  prisma7Schema,
+} from "@prisma/orm-postgres/config";
+import { definePrismaConfig } from "prisma/config";
 
-// Docker builds (and some hosts) omit DATABASE_URL during `npm run build`
-// even though `prisma generate` never connects. Migrations and the running app
-// always use the real URL from the environment when it is set.
-const databaseUrl =
-  process.env.DATABASE_URL ??
-  "postgresql://build:build@127.0.0.1:5432/build?schema=public";
-
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  migrations: {
-    path: "prisma/migrations",
-  },
-  datasource: {
-    url: databaseUrl,
-  },
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: prisma7Schema("prisma/schema.prisma", {
+      requiredCapabilities: [...postgres15, ...postgresDriver],
+    }),
+    output: "src/prisma",
+    extensions: [citext],
+    db: { connection: process.env.DATABASE_URL! },
+  }),
 });

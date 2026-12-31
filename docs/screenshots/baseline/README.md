@@ -20,7 +20,7 @@ Capture each shot at **1440 × 900** (default desktop) on the **default basemap*
 ## Capture procedure (manual)
 
 1. `docker compose up -d` (PostGIS + Mailpit).
-2. `npx prisma migrate deploy`.
+2. `npm run db:migrate`.
 3. `cp .env.example .env` and set `AUTH_SECRET=$(openssl rand -base64 32)` if not already.
 4. `npm run dev`.
 5. Sign in at `http://localhost:3000/login` and click the link from `http://localhost:8025`.
