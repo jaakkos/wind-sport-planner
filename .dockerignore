@@ -14,5 +14,4 @@ docs
 !.env.example
 .DS_Store
 .cursor
-src/generated/prisma
 crates

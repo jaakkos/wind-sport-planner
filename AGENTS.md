@@ -37,7 +37,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Environment & configuration
 
-- **Node.js 26+** (Prisma 7 and tooling; repo pins **26.15** in **`mise.toml`** — run `mise install` (CI installs Node from the same file via `jdx/mise-action`), and keep the `Dockerfile` base images in step).
+- **Node.js 26+** (Prisma 8 and tooling; repo pins **26.15** in **`mise.toml`** — run `mise install` (CI installs Node from the same file via `jdx/mise-action`), and keep the `Dockerfile` base images in step).
 - **`.npmrc`** sets `legacy-peer-deps=true` so **nodemailer 10** (security fixes) installs cleanly with **next-auth v5 beta**, which still peer-declares nodemailer 7 or 8. **`npm ci`** respects this file (CI and the Docker build).
 - Copy **`.env.example`** → **`.env`** (and optionally **`.env.local`**). Never commit real secrets; keep them in env files or the host’s secret store.
 - **`AUTH_SECRET`**: long random string (see `.env.example`). **`AUTH_URL`**: canonical public URL with no trailing slash; wrong values break magic links and `new URL(...)` usage (see comments in `.env.example` and `src/auth.ts`).
@@ -47,7 +47,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Local services (Docker)
 
 - **`docker compose up -d`**: **PostGIS** `postgis/postgis:16-3.4` (user/db/password align with `.env.example`: `wind` / `wind_sport`) and **Mailpit** (SMTP `1025`, UI `http://localhost:8025`).
-- After schema changes: **`npm run db:dev`** (iterate) or **`npx prisma migrate deploy`** (apply existing migrations). Then **`npm run dev`** → [http://localhost:3000](http://localhost:3000).
+- After schema changes: **`npm run db:dev`** (iterate) or **`npm run db:migrate`** (apply existing migrations). Then **`npm run dev`** → [http://localhost:3000](http://localhost:3000).
 
 ## Repository layout
 
@@ -60,8 +60,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | Route planner (Route tab): search pipeline, worker, storage | `src/lib/routePlanner/`, UI in `src/components/map-hub/route/` |
 | Route planner engine (Rust) | `crates/slakk-core/`; built output `src/lib/routePlanner/wasm/` (do not edit by hand) |
 | Auth.js config | `src/auth.ts` |
-| Prisma schema & migrations | `prisma/schema.prisma`, `prisma/migrations/` |
-| Generated Prisma client | `src/generated/prisma/` (do not edit by hand) |
+| Prisma schema & migrations | `prisma/schema.prisma`, `migrations/` |
+| Emitted Prisma contract (types and JSON) | `src/prisma/` (do not edit by hand) |
 | Vitest tests | `tests/**/*.test.ts`, setup `tests/setup.ts` |
 | Playwright E2E | `e2e/` |
 
@@ -71,7 +71,7 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 
 - **TypeScript**: `strict` mode; prefer explicit types at boundaries (API payloads, Prisma results you reshape).
 - **TypeScript 7 is the project compiler** (`typescript`): `npm run typecheck`, `next build` and `npx tsc` all use it. **TypeScript 6** is installed beside it as **`typescript-6`** only because typescript-eslint, @eslint-react and madge need the compiler API that 7 removed. `scripts/use-typescript-6-api.mjs` points those tools at it: `eslint.config.mjs` imports it before loading the plugins (keep those imports dynamic), and `npm run audit:cycles` preloads it. Do not import `typescript` for its API in app code or scripts. When typescript-eslint, @eslint-react and madge work with 7, delete that script and `typescript-6` (also in `knip.json` and `.github/dependabot.yml`), and restore plain imports.
-- **ESLint**: flat config in **`eslint.config.mjs`** (`eslint-config-next` core-web-vitals + TypeScript + `eslint-plugin-react-hooks`). **`npm run lint`**. Generated client under `src/generated/prisma/**` is ignored — fix issues in `prisma/schema` or app code, not generated files.
+- **ESLint**: flat config in **`eslint.config.mjs`** (`eslint-config-next` core-web-vitals + TypeScript + `eslint-plugin-react-hooks`). **`npm run lint`**. Emitted contracts under `src/prisma/**` are ignored — fix issues in `prisma/schema.prisma` or app code, not emitted files.
 - **Hard rules (not warnings)**: `@typescript-eslint/no-unused-vars`, `@typescript-eslint/no-unused-expressions`, `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`. Prefix intentionally-unused parameters with `_`.
 - **Size caps (errors, application code only)**: `max-lines` 600 per file, `max-lines-per-function` 400. If a function is creeping toward the cap, extract a hook into `src/components/map-hub/hooks/` or a pure helper into `src/lib/` rather than raising the limit. Tests under `tests/**` and `e2e/**` are exempt from both caps.
 - **Dead-code & cycles**: `npm run audit:dead` (Knip — unused files/exports/dependencies, also wired into CI) and `npm run audit:cycles` (Madge — import cycles in `src/`). Run these when you finish a feature so the report stays clean.
@@ -82,11 +82,12 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 | Script | Purpose |
 |--------|---------|
 | `npm run dev` | Next dev server |
-| `npm run build` | `prisma generate` + `next build --webpack` (keep `--webpack` unless you intentionally migrate the build) |
+| `npm run build` | `next build --webpack` (keep `--webpack` unless you intentionally migrate the build) |
 | `npm run start` | Production server after build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generate Next route types, then type-check with TypeScript 7 |
-| `npm run db:migrate` / `npm run db:dev` | Prisma migrate deploy / dev migrate |
+| `npm run db:migrate` | Apply the committed migrations (what production runs at start) |
+| `npm run db:contract` / `npm run db:dev` | Emit the contract / emit it, plan a migration and apply it to the local database |
 | `npm run test` / `npm run test:watch` / `npm run test:coverage` | Vitest |
 | `npm run test:e2e` | Playwright (Chromium); `playwright:install` for browsers |
 | `npm run build:route-wasm` | Rebuild the route planner engine after changing `crates/slakk-core` (needs rustup and wasm-bindgen-cli); commit the output. CI and Docker use the committed build |
@@ -100,9 +101,11 @@ Imports use the **`@/*`** alias → `src/*` (see `tsconfig.json`).
 
 ## Database (Prisma)
 
-- Edit **`prisma/schema.prisma`**; create migrations with **`npm run db:dev`** (or equivalent `prisma migrate dev`). Commit migration SQL under **`prisma/migrations/`**.
-- Client output is **`src/generated/prisma`** (`generator output` in schema). **`postinstall`** runs **`prisma generate`**; **`npm run build`** also generates. Do not commit hand-edits inside `src/generated/prisma`.
-- Production applies migrations at container start (`docker-entrypoint.sh` runs `prisma migrate deploy` — see [`docs/deploy.md`](docs/deploy.md)) — avoid workflows that only migrate locally. Keep migrations expand/contract so rolling back to an older SHA still boots.
+- Edit **`prisma/schema.prisma`**; create migrations with **`npm run db:dev`**. Commit everything it writes: `src/prisma/`, and under **`migrations/`** the migration, its snapshot and `app/refs/db.json`. CI fails when the contract does not match the schema.
+- This is **Prisma 8**: there is no `@prisma/client` and no `prisma generate`. Queries go through `db.orm.public.<Model>` (`src/lib/prisma.ts`); row types are in `src/lib/dbTypes.ts`. Read the guides in `node_modules/@prisma/orm-postgres/skills/prisma-8/references/` before writing queries or migrations.
+- Auth.js storage is our own adapter, **`src/lib/authAdapter.ts`**: `@auth/prisma-adapter` only supports Prisma 7. An OAuth provider would work with it; passkeys would need more methods.
+- `tests/integration/` runs against a real database when **`TEST_DATABASE_URL`** is set (CI sets it).
+- Production applies migrations at container start (`docker-entrypoint.sh` runs `scripts/migrate-db.mjs` — see [`docs/deploy.md`](docs/deploy.md)) — avoid workflows that only migrate locally. Keep migrations expand/contract so rolling back to an older SHA still boots.
 
 ## CI and deploy gate
 
@@ -168,7 +171,7 @@ The daemon config at `/etc/docker/daemon.json` must use `fuse-overlayfs` as the 
 
 1. Start Docker daemon (see above).
 2. `docker compose up -d` — starts PostGIS and Mailpit.
-3. `npx prisma migrate deploy` — applies pending migrations.
+3. `npm run db:migrate` — applies pending migrations.
 4. `npm run dev` — starts the Next.js dev server on port 3000.
 
 ### Environment

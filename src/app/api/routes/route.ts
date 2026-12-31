@@ -1,7 +1,8 @@
+import { not } from "@prisma/orm-postgres/orm-client";
 import { NextResponse } from "next/server";
 
 import { isErrorResponse, parseJsonBody, requireUserSession } from "@/lib/api/handler";
-import prisma from "@/lib/prisma";
+import db from "@/lib/prisma";
 import { sanitizeBlob } from "@/lib/routePlanner/routeBlob";
 import {
   addRoutesSchema,
@@ -14,10 +15,9 @@ export async function GET() {
   const session = await requireUserSession();
   if (isErrorResponse(session)) return session;
 
-  const rows = await prisma.savedRoute.findMany({
-    where: { userId: session.userId },
-    orderBy: { savedAt: "desc" },
-  });
+  const rows = await db.orm.public.SavedRoute.where({ userId: session.userId })
+    .orderBy((r) => r.savedAt.desc())
+    .all();
   const routes = rows.flatMap((row): SavedRoute[] => {
     const blob = sanitizeBlob(row.plan);
     if (!blob) return [];
@@ -37,9 +37,9 @@ export async function POST(req: Request) {
 
   const { userId } = session;
   const { routes } = body.data;
-  const others = await prisma.savedRoute.count({
-    where: { userId, id: { notIn: routes.map((r) => r.id) } },
-  });
+  const { others } = await db.orm.public.SavedRoute.where({ userId })
+    .where((r) => not(r.id.in(routes.map((route) => route.id))))
+    .aggregate((a) => ({ others: a.count() }));
   if (others + routes.length > MAX_ACCOUNT_ROUTES) {
     return NextResponse.json(
       { error: `an account holds ${MAX_ACCOUNT_ROUTES} routes. Delete some first.` },
@@ -47,9 +47,9 @@ export async function POST(req: Request) {
     );
   }
 
-  await prisma.savedRoute.createMany({
-    data: routes.map((route) => ({ ...savedRouteColumns(route), id: route.id, userId })),
-    skipDuplicates: true,
-  });
+  await db.orm.public.SavedRoute.createAndCount(
+    routes.map((route) => ({ ...savedRouteColumns(route), id: route.id, userId })),
+    { onConflict: "skip" },
+  );
   return NextResponse.json({ ok: true });
 }

@@ -1,8 +1,8 @@
 import { auth } from "@/auth";
-import prisma from "@/lib/prisma";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { isErrorResponse } from "@/lib/api/handler";
 import { parseSportParam } from "@/lib/api/forecastQuery";
+import { visibleAreasForSport } from "@/lib/practiceArea/queries";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
@@ -14,18 +14,7 @@ export async function GET(req: Request) {
   if (isErrorResponse(sportRes)) return sportRes;
   const { sport: activeSport } = sportRes;
 
-  const areas = await prisma.practiceArea.findMany({
-    where:
-      uid != null
-        ? {
-            sports: { has: activeSport },
-            OR: [{ userId: uid }, { isPublic: true }],
-          }
-        : {
-            sports: { has: activeSport },
-            isPublic: true,
-          },
-  });
+  const areas = await visibleAreasForSport(uid, activeSport).all();
 
   const areaFeatures: Feature<Polygon>[] = areas.map((ar) => {
     const isOwn = uid != null && ar.userId === uid;

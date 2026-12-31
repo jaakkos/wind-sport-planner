@@ -1,8 +1,7 @@
 import NextAuth from "next-auth";
-import { PrismaAdapter } from "@auth/prisma-adapter";
 import Nodemailer from "next-auth/providers/nodemailer";
 import Resend from "next-auth/providers/resend";
-import prisma from "@/lib/prisma";
+import { authAdapter } from "@/lib/authAdapter";
 
 /**
  * Magic links and OAuth callbacks use AUTH_URL as the site origin.
@@ -38,7 +37,7 @@ const emailProvider = resendKey
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
-  adapter: PrismaAdapter(prisma),
+  adapter: authAdapter,
   providers: [emailProvider],
   session: { strategy: "database", maxAge: 30 * 24 * 60 * 60 },
   pages: {

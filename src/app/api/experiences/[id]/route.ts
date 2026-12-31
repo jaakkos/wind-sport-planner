@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import db from "@/lib/prisma";
 import { isErrorResponse, requireUserSession } from "@/lib/api/handler";
 import { NextResponse } from "next/server";
 
@@ -14,13 +14,13 @@ export async function DELETE(
     return NextResponse.json({ error: "Missing id" }, { status: 400 });
   }
 
-  const row = await prisma.sessionExperience.findFirst({
-    where: { id, userId: session.userId },
-  });
-  if (!row) {
+  const deleted = await db.orm.public.SessionExperience.where({
+    id,
+    userId: session.userId,
+  }).deleteFirst();
+  if (!deleted) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  await prisma.sessionExperience.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

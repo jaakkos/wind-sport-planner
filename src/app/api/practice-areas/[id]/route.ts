@@ -1,6 +1,4 @@
-import prisma from "@/lib/prisma";
-import type { Sport } from "@/generated/prisma/client";
-import { AreaLabelPreset, Prisma } from "@/generated/prisma/client";
+import db from "@/lib/prisma";
 import {
   isErrorResponse,
   parseJsonBody,
@@ -8,6 +6,7 @@ import {
 } from "@/lib/api/handler";
 import {
   AREA_NAME_MAX,
+  labelPresetEnum,
   normalizeWindFromDeg,
   polygonSchema,
   sportEnum,
@@ -21,7 +20,7 @@ const patchSchema = z
     geojson: polygonSchema.optional(),
     name: z.string().max(AREA_NAME_MAX).optional(),
     sports: z.array(sportEnum).min(1).optional(),
-    labelPreset: z.nativeEnum(AreaLabelPreset).optional(),
+    labelPreset: labelPresetEnum.optional(),
     windSectors: windSectorsSchema.optional(),
     optimalWindFromDeg: z.union([z.number().finite(), z.null()]).optional(),
     isPublic: z.boolean().optional(),
@@ -46,9 +45,12 @@ export async function PATCH(
   if (isErrorResponse(session)) return session;
   const { id } = await ctx.params;
 
-  const existing = await prisma.practiceArea.findFirst({
-    where: { id, userId: session.userId },
-  });
+  const existing = await db.orm.public.PracticeArea.where({
+    id,
+    userId: session.userId,
+  })
+    .select("id")
+    .first();
   if (!existing) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -57,32 +59,28 @@ export async function PATCH(
   if (isErrorResponse(body)) return body;
 
   const u = body.data;
-  const updated = await prisma.practiceArea.update({
-    where: { id },
-    data: {
-      ...(u.geojson != null ? { geojson: u.geojson } : {}),
-      ...(u.name !== undefined ? { name: u.name.trim().slice(0, AREA_NAME_MAX) } : {}),
-      ...(u.sports != null ? { sports: u.sports as Sport[] } : {}),
-      ...(u.labelPreset != null ? { labelPreset: u.labelPreset } : {}),
-      ...(u.windSectors !== undefined
-        ? {
-            windSectors:
-              u.windSectors === null
-                ? Prisma.DbNull
-                : (u.windSectors as Prisma.InputJsonValue),
-          }
-        : {}),
-      ...(u.optimalWindFromDeg !== undefined
-        ? {
-            optimalWindFromDeg:
-              u.optimalWindFromDeg === null
-                ? null
-                : normalizeWindFromDeg(u.optimalWindFromDeg),
-          }
-        : {}),
-      ...(u.isPublic !== undefined ? { isPublic: u.isPublic } : {}),
-    },
+  const updated = await db.orm.public.PracticeArea.where({
+    id,
+    userId: session.userId,
+  }).updateFirst({
+    ...(u.geojson != null ? { geojson: u.geojson } : {}),
+    ...(u.name !== undefined ? { name: u.name.trim().slice(0, AREA_NAME_MAX) } : {}),
+    ...(u.sports != null ? { sports: u.sports } : {}),
+    ...(u.labelPreset != null ? { labelPreset: u.labelPreset } : {}),
+    ...(u.windSectors !== undefined ? { windSectors: u.windSectors } : {}),
+    ...(u.optimalWindFromDeg !== undefined
+      ? {
+          optimalWindFromDeg:
+            u.optimalWindFromDeg === null
+              ? null
+              : normalizeWindFromDeg(u.optimalWindFromDeg),
+        }
+      : {}),
+    ...(u.isPublic !== undefined ? { isPublic: u.isPublic } : {}),
   });
+  if (!updated) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
 
   return NextResponse.json(updated);
 }
@@ -94,10 +92,10 @@ export async function DELETE(
   const session = await requireUserSession();
   if (isErrorResponse(session)) return session;
   const { id } = await ctx.params;
-  const a = await prisma.practiceArea.findFirst({
-    where: { id, userId: session.userId },
-  });
-  if (!a) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  await prisma.practiceArea.delete({ where: { id } });
+  const deleted = await db.orm.public.PracticeArea.where({
+    id,
+    userId: session.userId,
+  }).deleteFirst();
+  if (!deleted) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

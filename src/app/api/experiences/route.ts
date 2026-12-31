@@ -1,7 +1,8 @@
-import prisma from "@/lib/prisma";
+import db from "@/lib/prisma";
 import { centroidLngLatFromGeojson } from "@/lib/practiceArea/centroid";
 import { openMeteoProvider } from "@/lib/weather/providers/openMeteo";
-import type { Sport } from "@/generated/prisma/client";
+import type { Sport } from "@/lib/dbTypes";
+import { visibleAreas } from "@/lib/practiceArea/queries";
 import {
   isErrorResponse,
   parseJsonBody,
@@ -27,21 +28,20 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Invalid sport" }, { status: 400 });
   }
 
-  const rows = await prisma.sessionExperience.findMany({
-    where: {
-      userId: session.userId,
-      ...(sport ? { sport } : {}),
-    },
-    include: { practiceArea: { select: { name: true } } },
-    orderBy: { occurredAt: "desc" },
-    take: 100,
-  });
+  const rows = await db.orm.public.SessionExperience.where({
+    userId: session.userId,
+    ...(sport ? { sport } : {}),
+  })
+    .include("practiceArea", (a) => a.select("name"))
+    .orderBy((e) => e.occurredAt.desc())
+    .limit(100)
+    .all();
 
   return NextResponse.json({
     experiences: rows.map((e) => ({
       id: e.id,
       practiceAreaId: e.practiceAreaId,
-      practiceAreaName: e.practiceArea.name || "Untitled area",
+      practiceAreaName: e.practiceArea?.name || "Untitled area",
       sport: e.sport,
       occurredAt: e.occurredAt.toISOString(),
       sessionSuitability: e.sessionSuitability,
@@ -67,19 +67,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid occurredAt" }, { status: 400 });
   }
 
-  const area = await prisma.practiceArea.findFirst({
-    where: {
-      id: practiceAreaId,
-      OR: [{ userId: session.userId }, { isPublic: true }],
-    },
-  });
+  const area = await visibleAreas(session.userId).where({ id: practiceAreaId }).first();
   if (!area) {
     return NextResponse.json(
       { error: "Practice area not found or not shared publicly" },
       { status: 404 },
     );
   }
-  if (!area.sports.includes(sport)) {
+  if (!area.sports?.includes(sport)) {
     return NextResponse.json(
       { error: "This area is not tagged for the selected sport" },
       { status: 400 },
@@ -104,27 +99,24 @@ export async function POST(req: Request) {
     }
   }
 
-  const created = await prisma.sessionExperience.create({
-    data: {
-      userId: session.userId,
-      practiceAreaId,
-      sport,
-      occurredAt,
-      sessionSuitability,
-      windDirDeg,
-      windSpeedMs,
-      gustMs,
-      weatherProviderId,
-      weatherObservedAt,
-    },
-    include: { practiceArea: { select: { name: true } } },
+  const created = await db.orm.public.SessionExperience.create({
+    userId: session.userId,
+    practiceAreaId,
+    sport,
+    occurredAt,
+    sessionSuitability,
+    windDirDeg,
+    windSpeedMs,
+    gustMs,
+    weatherProviderId,
+    weatherObservedAt,
   });
 
   return NextResponse.json({
     experience: {
       id: created.id,
       practiceAreaId: created.practiceAreaId,
-      practiceAreaName: created.practiceArea.name || "Untitled area",
+      practiceAreaName: area.name || "Untitled area",
       sport: created.sport,
       occurredAt: created.occurredAt.toISOString(),
       sessionSuitability: created.sessionSuitability,

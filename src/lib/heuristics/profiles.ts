@@ -1,4 +1,4 @@
-import type { Sport } from "@/generated/prisma/client";
+import type { Sport } from "@/lib/dbTypes";
 
 export type WindBands = { minMs: number; maxMs: number; idealMin: number; idealMax: number };
 

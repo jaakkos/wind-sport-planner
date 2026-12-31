@@ -1,7 +1,7 @@
 import centroid from "@turf/centroid";
 import type { Feature, Polygon } from "geojson";
-import type { PracticeArea, Sport } from "@/generated/prisma/client";
-import prisma from "@/lib/prisma";
+import type { PracticeArea, Sport } from "@/lib/dbTypes";
+import db from "@/lib/prisma";
 import { fetchElevationOpenMeteoM } from "@/lib/weather/elevationOpenMeteo";
 import { metNoPreferredRegion } from "@/lib/weather/providers/metNo";
 import { fetchForecastWithRouter } from "@/lib/weather/router";
@@ -70,9 +70,11 @@ async function experienceBoost(
   const dirB = hourBucket(windDirDeg);
   const spdB = windSpeedMs == null ? -1 : Math.floor(windSpeedMs / 3);
 
-  const experiences = await prisma.sessionExperience.findMany({
-    where: { userId, practiceAreaId: areaId, sport },
-  });
+  const experiences = await db.orm.public.SessionExperience.where({
+    userId,
+    practiceAreaId: areaId,
+    sport,
+  }).all();
 
   let good = 0;
   let n = 0;
@@ -328,7 +330,7 @@ export async function rankPracticeAreas(args: {
   const results: RankedPracticeArea[] = [];
 
   for (const area of args.areas) {
-    if (!area.sports.includes(args.sport)) continue;
+    if (!area.sports?.includes(args.sport)) continue;
     const c = areaCentroid(area.geojson);
     if (!c) continue;
 

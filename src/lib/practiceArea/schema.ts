@@ -14,6 +14,9 @@ export const polygonSchema = z.object({
 
 export const sportEnum = z.enum(["kiteski", "kitesurf"]);
 
+/** Same members as the AreaLabelPreset enum in prisma/schema.prisma. */
+export const labelPresetEnum = z.enum(["primary", "lakes", "coast", "backup", "other"]);
+
 export const windSectorsSchema = z
   .array(z.tuple([z.number(), z.number()]))
   .nullable();

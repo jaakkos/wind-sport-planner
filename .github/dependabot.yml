@@ -19,11 +19,12 @@ updates:
       - dependency-name: "typescript-6"
         update-types:
           - "version-update:semver-major"
-      # Prisma 8 drops @prisma/client and `prisma generate`, and @auth/prisma-adapter only supports
-      # @prisma/client. Moving to 8 is a migration of every query, not a version bump.
-      - dependency-name: "prisma"
-        update-types:
-          - "version-update:semver-major"
+    groups:
+      # The Prisma packages peer-depend on each other's exact versions, so they move together.
+      prisma:
+        patterns:
+          - "prisma"
+          - "@prisma/*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

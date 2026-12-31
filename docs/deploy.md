@@ -12,8 +12,8 @@ Coolify was retired on 2026-11-14. Infra/ops details (nodes, DNS, 1Password, bac
 | Immutable tag | full git SHA, pushed by CI **Publish GHCR image** on every green push to `main` |
 | `main` | moving tag for the `main` tip (convenience only, never deployed) |
 | `production` | moving tag that production follows; moved **only** by the **Deploy production** workflow |
-| Dockerfile | repo root; Alpine, Next.js `output: "standalone"`. Has a shell and BusyBox `wget`, but no `curl` or `npm`. `scripts/trace-prisma-cli.mjs` picks the Prisma files that `migrate deploy` needs |
-| Entrypoint | `prisma migrate deploy` then `node server.js` |
+| Dockerfile | repo root; Alpine, Next.js `output: "standalone"`. Has a shell and BusyBox `wget`, but no `curl` or `npm`. `scripts/trace-migrate-runtime.mjs` picks the packages that `scripts/migrate-db.mjs` needs |
+| Entrypoint | `node scripts/migrate-db.mjs` then `node server.js` |
 | Health | `GET /` (readiness and liveness probes), port `3000` |
 
 ## Deploy flow
@@ -29,7 +29,8 @@ From the CLI: `gh workflow run deploy.yml -f sha=<sha>`.
 
 ## Migrations / rollback
 
-- Migrations run **forward** at container start (`prisma migrate deploy`).
+- Migrations run **forward** at container start (`scripts/migrate-db.mjs`).
+- **From Prisma 7 to 8:** the first start on a Prisma 7 database checks that its tables match the last Prisma 7 schema and records that in a new `prisma` schema. No app table changes. If they do not match, the script stops, the container does not start and the log lists the differences. `_prisma_migrations` stays, so an older SHA can still boot.
 - Prefer **expand/contract** migrations so an older SHA can still boot after a newer migrate.
 - Rollback = run **Deploy production** with the previous SHA. Never migrate down.
 - Freeze deploys: suspend `ImageUpdateAutomation/fjelllift` in `flux-system`.

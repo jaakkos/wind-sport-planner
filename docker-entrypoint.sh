@@ -2,6 +2,6 @@
 set -eu
 # Expand/contract migrations only — no automatic migrate down on SHA rollback.
 if [ -n "${DATABASE_URL:-}" ]; then
-  node node_modules/prisma/build/index.js migrate deploy
+  node scripts/migrate-db.mjs
 fi
 exec node server.js

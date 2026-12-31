@@ -1,5 +1,4 @@
-import prisma from "@/lib/prisma";
-import { Prisma } from "@/generated/prisma/client";
+import db from "@/lib/prisma";
 import {
   defaultRankingPreferencesResponse,
   parseRankingPreferencesDoc,
@@ -61,10 +60,9 @@ export async function GET() {
   const session = await requireUserSession();
   if (isErrorResponse(session)) return session;
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { rankingPreferences: true },
-  });
+  const user = await db.orm.public.User.where({ id: session.userId })
+    .select("rankingPreferences")
+    .first();
 
   const doc = parseRankingPreferencesDoc(user?.rankingPreferences ?? null);
 
@@ -81,10 +79,9 @@ export async function PATCH(req: Request) {
   const body = await parseJsonBody(req, patchBodySchema);
   if (isErrorResponse(body)) return body;
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { rankingPreferences: true },
-  });
+  const user = await db.orm.public.User.where({ id: session.userId })
+    .select("rankingPreferences")
+    .first();
 
   const merged = mergeRankingPreferences(user?.rankingPreferences ?? null, body.data);
   if (!merged.ok) {
@@ -94,12 +91,8 @@ export async function PATCH(req: Request) {
     );
   }
 
-  await prisma.user.update({
-    where: { id: session.userId },
-    data: {
-      rankingPreferences:
-        merged.doc === null ? Prisma.DbNull : (merged.doc as Prisma.InputJsonValue),
-    },
+  await db.orm.public.User.where({ id: session.userId }).updateFirst({
+    rankingPreferences: merged.doc,
   });
 
   return NextResponse.json({

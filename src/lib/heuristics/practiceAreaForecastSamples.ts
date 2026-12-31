@@ -1,6 +1,6 @@
 import centroid from "@turf/centroid";
 import type { Feature, Polygon } from "geojson";
-import type { PracticeArea, Sport } from "@/generated/prisma/client";
+import type { PracticeArea, Sport } from "@/lib/dbTypes";
 import { fetchElevationOpenMeteoM } from "@/lib/weather/elevationOpenMeteo";
 import { metNoPreferredRegion } from "@/lib/weather/providers/metNo";
 import { fetchForecastWithRouter } from "@/lib/weather/router";
@@ -87,7 +87,7 @@ export async function getPracticeAreaForecastSamples(args: {
   rankingPreferencesJson?: unknown;
   userId: string | null;
 }): Promise<PracticeAreaForecastSamplesResult | null> {
-  if (!args.area.sports.includes(args.sport)) return null;
+  if (!args.area.sports?.includes(args.sport)) return null;
 
   const prefsDoc = parseRankingPreferencesDoc(args.rankingPreferencesJson);
   const mpPrefs = resolveMultiPointForecastPrefs(

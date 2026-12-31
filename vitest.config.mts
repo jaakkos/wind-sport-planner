@@ -16,7 +16,7 @@ export default defineConfig({
       reporter: ["text", "text-summary", "html"],
       reportsDirectory: "./coverage",
       include: ["src/lib/**/*.ts"],
-      exclude: ["src/generated/**", "**/*.d.ts"],
+      exclude: ["**/*.d.ts"],
     },
     testTimeout: 15_000,
   },
