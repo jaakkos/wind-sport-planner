@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BASEMAP_STORAGE } from "@/components/map-hub/constants";
-import { findNationalBasemap, type NationalBasemapId } from "@/lib/map/nationalBasemaps";
+import {
+  findNationalBasemap,
+  NATIONAL_BASEMAPS,
+  type NationalBasemap,
+  type NationalBasemapId,
+} from "@/lib/map/nationalBasemaps";
 import {
   buildRasterBasemapStyle,
   maptilerOutdoorStyleUrl,
@@ -34,7 +39,7 @@ function basemapLabel(id: string): string | undefined {
  * The chosen basemap is kept in localStorage; the first render uses the
  * SSR-safe default and the stored choice is applied in an effect.
  */
-export function useBasemap(): {
+export function useBasemap(hasFinlandMaps: boolean): {
   basemap: BasemapId;
   setBasemap: (id: BasemapId) => void;
   reliefOpacity: number;
@@ -42,6 +47,7 @@ export function useBasemap(): {
   mapStyle: ReturnType<typeof buildRasterBasemapStyle> | string;
   summary: string;
   hasMaptilerKey: boolean;
+  nationalBasemaps: NationalBasemap[];
 } {
   const [basemap, setBasemap] = useState<BasemapId>("hybrid");
   const [reliefOpacity, setReliefOpacity] = useState(0.42);
@@ -49,11 +55,12 @@ export function useBasemap(): {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(BASEMAP_STORAGE);
-      if (raw && basemapLabel(raw)) setBasemap(raw as BasemapId);
+      const missingKey = raw && findNationalBasemap(raw)?.needsServerKey && !hasFinlandMaps;
+      if (raw && basemapLabel(raw) && !missingKey) setBasemap(raw as BasemapId);
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [hasFinlandMaps]);
 
   const chooseBasemap = useCallback((id: BasemapId) => {
     setBasemap(id);
@@ -75,6 +82,11 @@ export function useBasemap(): {
 
   const summary = basemapLabel(basemap) ?? basemap;
 
+  const nationalBasemaps = useMemo(
+    () => NATIONAL_BASEMAPS.filter((b) => hasFinlandMaps || !b.needsServerKey),
+    [hasFinlandMaps],
+  );
+
   const hasMaptilerKey = Boolean(
     typeof process !== "undefined" && process.env.NEXT_PUBLIC_MAPTILER_API_KEY,
   );
@@ -87,5 +99,6 @@ export function useBasemap(): {
     mapStyle,
     summary,
     hasMaptilerKey,
+    nationalBasemaps,
   };
 }

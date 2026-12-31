@@ -15,6 +15,6 @@ const MapHub = dynamic(() => import("@/components/MapHub").then((mod) => mod.Map
   ),
 });
 
-export function MapPageClient() {
-  return <MapHub />;
+export function MapPageClient({ hasFinlandMaps }: { hasFinlandMaps: boolean }) {
+  return <MapHub hasFinlandMaps={hasFinlandMaps} />;
 }

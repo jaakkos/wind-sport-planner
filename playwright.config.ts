@@ -39,6 +39,8 @@ export default defineConfig({
         process.env.AUTH_SECRET ??
         "playwright-e2e-auth-secret-must-be-32-chars-min!!",
       AUTH_TRUST_HOST: "true",
+      // Any value offers the Finnish maps; the tests never load real tiles.
+      MML_API_KEY: process.env.MML_API_KEY || "e2e",
       AUTH_URL: baseURL,
     },
   },

@@ -1,4 +1,10 @@
 import type { StyleSpecification } from "maplibre-gl";
+import {
+  FINLAND_BOUNDS,
+  FINLAND_MAX_ZOOM,
+  finlandTilePath,
+  type FinlandLayer,
+} from "@/lib/map/finlandTiles";
 
 type RasterSource = Extract<StyleSpecification["sources"][string], { type: "raster" }>;
 
@@ -38,6 +44,17 @@ function swisstopoSource(layer: string): RasterSource {
   };
 }
 
+function finlandSource(layer: FinlandLayer): RasterSource {
+  return {
+    type: "raster",
+    tiles: [finlandTilePath(layer)],
+    tileSize: 256,
+    maxzoom: FINLAND_MAX_ZOOM,
+    bounds: FINLAND_BOUNDS,
+    attribution: '© <a href="https://www.maanmittauslaitos.fi/">Maanmittauslaitos</a>',
+  };
+}
+
 /** Kartverket's land maps stop at the mainland, so Svalbard comes from the Polar Institute. */
 const SVALBARD_SOURCE: RasterSource = {
   type: "raster",
@@ -54,10 +71,12 @@ export type NationalBasemapId =
   | "kartverket"
   | "kartverket_raster"
   | "kartverket_sea"
+  | "finland_topo"
+  | "finland_light"
   | "swisstopo"
   | "swisstopo_winter";
 
-type NationalBasemap = {
+export type NationalBasemap = {
   id: NationalBasemapId;
   country: string;
   /** Short name for the collapsed section. */
@@ -65,9 +84,11 @@ type NationalBasemap = {
   /** Text in the picker, below the country heading. */
   optionLabel: string;
   sources: Record<string, RasterSource>;
+  /** Offered only when the server has a key for the service. */
+  needsServerKey?: boolean;
 };
 
-/** Official maps from national mapping agencies that need no API key. */
+/** Official maps from national mapping agencies. */
 export const NATIONAL_BASEMAPS: readonly NationalBasemap[] = [
   {
     id: "kartverket",
@@ -89,6 +110,22 @@ export const NATIONAL_BASEMAPS: readonly NationalBasemap[] = [
     label: "Norway sea chart",
     optionLabel: "Sea chart — depths & shallows (Kartverket)",
     sources: { kartverket: kartverketSource("sjokartraster", NORWEGIAN_WATERS) },
+  },
+  {
+    id: "finland_topo",
+    country: "Finland",
+    label: "Finland topo",
+    optionLabel: "Topo — detailed terrain (Maanmittauslaitos)",
+    sources: { finland: finlandSource("topo") },
+    needsServerKey: true,
+  },
+  {
+    id: "finland_light",
+    country: "Finland",
+    label: "Finland light map",
+    optionLabel: "Light map — fewer details (Maanmittauslaitos)",
+    sources: { finland: finlandSource("light") },
+    needsServerKey: true,
   },
   {
     id: "swisstopo",
