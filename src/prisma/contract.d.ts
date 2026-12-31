@@ -19,7 +19,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'96ac76fd2953db04ae80f3908e9bc6c8800b0f38cd9e08e23bdb38c7a7692f1c'>;
+  StorageHashBase<'c799ba375400984ae019b72e0a2fb95af197bf1713e6dc7c0aecff6b5bfd6ba1'>;
 export type ExecutionHash =
   ExecutionHashBase<'722b295dab73bb5db12e75ce71bfde8b31b0217b58904c94d496eb9f9764cb1e'>;
 export type ProfileHash =
@@ -411,6 +411,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['SavedRoute']['id'];
     name: FieldOutputTypes['public']['SavedRoute']['name'];
     plan: FieldOutputTypes['public']['SavedRoute']['plan'];
+    publicId: FieldOutputTypes['public']['SavedRoute']['publicId'];
     savedAt: FieldOutputTypes['public']['SavedRoute']['savedAt'];
     userId: FieldOutputTypes['public']['SavedRoute']['userId'];
     user: public_User;
@@ -725,6 +726,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly publicId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly savedAt: {
                   readonly dataType: 'pg/timestamp';
                   readonly codecId: 'pg/timestamp-date@1';
@@ -741,7 +748,13 @@ type ContractBase = Omit<
               };
               primaryKey: { readonly columns: readonly ['userId', 'id'] };
               uniques: readonly [];
-              indexes: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'SavedRoute_publicId_key';
+                  readonly columns: readonly ['publicId'];
+                  readonly unique: true;
+                },
+              ];
               foreignKeys: readonly [
                 {
                   readonly source: {
@@ -1257,6 +1270,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
               };
+              readonly publicId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly savedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1290,6 +1307,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly plan: { readonly column: 'plan' };
+                readonly publicId: { readonly column: 'publicId' };
                 readonly savedAt: { readonly column: 'savedAt' };
                 readonly userId: { readonly column: 'userId' };
               };

@@ -10,6 +10,7 @@ export type ToolSectionKey =
   | "forecast"
   | "account"
   | "routeSaved"
+  | "routePublic"
   | RouteSectionId;
 
 export const ALL_TOOL_SECTIONS_OPEN: Record<ToolSectionKey, boolean> = {
@@ -26,6 +27,7 @@ export const ALL_TOOL_SECTIONS_OPEN: Record<ToolSectionKey, boolean> = {
   routeSteepness: true,
   routeHazards: true,
   routeSaved: true,
+  routePublic: true,
 };
 
 /** First visit: show sport + forecast (core planning path). */
@@ -43,6 +45,7 @@ export const DEFAULT_TOOL_SECTIONS: Record<ToolSectionKey, boolean> = {
   routeSteepness: false,
   routeHazards: false,
   routeSaved: true,
+  routePublic: true,
 };
 
 export type SidebarTab = "plan" | "route" | "map" | "you";
@@ -55,7 +58,7 @@ export function toolKeysForTab(tab: SidebarTab): ToolSectionKey[] {
     case "plan":
       return ["sport", "forecast", "windRank"];
     case "route":
-      return ["routeSaved", "routePoints", "routeArea", "routeSteepness", "routeHazards"];
+      return ["routeSaved", "routePublic", "routePoints", "routeArea", "routeSteepness", "routeHazards"];
     case "map":
       return ["basemap", "overlays"];
     case "you":

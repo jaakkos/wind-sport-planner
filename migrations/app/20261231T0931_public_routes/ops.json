@@ -1,0 +1,111 @@
+[
+  {
+    "id": "column.public.SavedRoute.publicId",
+    "label": "Add column \"publicId\" to \"SavedRoute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "publicId",
+        "table": "SavedRoute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"publicId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SavedRoute",
+          "publicId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"publicId\" on \"SavedRoute\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"publicId\"",
+        "sql": "ALTER TABLE \"public\".\"SavedRoute\" ADD COLUMN \"publicId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"publicId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "SavedRoute",
+          "publicId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"publicId\" on \"SavedRoute\""
+        }
+      },
+      {
+        "description": "verify column \"publicId\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "SavedRoute",
+          "publicId",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.SavedRoute.SavedRoute_publicId_key",
+    "label": "Create index \"SavedRoute_publicId_key\" on \"SavedRoute\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "SavedRoute_publicId_key",
+        "table": "SavedRoute"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"SavedRoute_publicId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"SavedRoute_publicId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"SavedRoute_publicId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"SavedRoute_publicId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"SavedRoute_publicId_key\" ON \"public\".\"SavedRoute\" (\"publicId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"SavedRoute_publicId_key\" exists on \"SavedRoute\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"SavedRoute_publicId_key\"",
+          "i",
+          "I",
+          "\"public\".\"SavedRoute\"",
+          "btree",
+          "[\"publicId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  }
+]

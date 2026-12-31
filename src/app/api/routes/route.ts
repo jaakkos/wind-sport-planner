@@ -9,7 +9,7 @@ import {
   MAX_ACCOUNT_ROUTES,
   savedRouteColumns,
 } from "@/lib/routePlanner/savedRouteSchema";
-import type { SavedRoute } from "@/lib/routePlanner/savedRoutes";
+import type { OwnRoute } from "@/lib/routePlanner/savedRoutes";
 
 export async function GET() {
   const session = await requireUserSession();
@@ -18,11 +18,12 @@ export async function GET() {
   const rows = await db.orm.public.SavedRoute.where({ userId: session.userId })
     .orderBy((r) => r.savedAt.desc())
     .all();
-  const routes = rows.flatMap((row): SavedRoute[] => {
+  const routes = rows.flatMap((row): OwnRoute[] => {
     const blob = sanitizeBlob(row.plan);
     if (!blob) return [];
     const { id, name, distanceM, ascentM } = row;
-    return [{ ...blob, id, name, savedAt: row.savedAt.toISOString(), distanceM, ascentM }];
+    const savedAt = row.savedAt.toISOString();
+    return [{ ...blob, id, name, savedAt, distanceM, ascentM, isPublic: row.publicId !== null }];
   });
   return NextResponse.json({ routes });
 }

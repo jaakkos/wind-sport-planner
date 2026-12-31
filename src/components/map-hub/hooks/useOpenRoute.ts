@@ -3,9 +3,10 @@
 import { useCallback, useState } from "react";
 
 import type { useSavedRoutes } from "@/components/map-hub/hooks/useSavedRoutes";
+import { fetchPublicRoute } from "@/lib/routePlanner/client";
 import { buildProfileSeries } from "@/lib/routePlanner/profile";
 import { buildBlob, type RouteBlob } from "@/lib/routePlanner/routeBlob";
-import type { SavedRoute } from "@/lib/routePlanner/savedRoutes";
+import type { PublicRouteSummary, SavedRoute } from "@/lib/routePlanner/savedRoutes";
 import type { RouteSettings } from "@/lib/routePlanner/settings";
 import type { LatLon, RoutePath, RouteResult } from "@/lib/routePlanner/types";
 
@@ -79,10 +80,26 @@ export function useOpenRoute({ draft, line, storage, showBlob, setNotice }: Args
 
   const close = useCallback(() => setOpen(null), []);
 
+  /** Shows someone else's route. Saving it makes a private copy. */
+  const openPublic = useCallback(
+    async ({ publicId, name }: PublicRouteSummary) => {
+      try {
+        const blob = await fetchPublicRoute(publicId);
+        setOpen(null);
+        showBlob(blob);
+        setNotice(`Opened the public route “${name}”. Save it to keep your own copy.`);
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [showBlob, setNotice],
+  );
+
   return {
     current: open && { id: open.id, name: open.name, changed: !sameDraft(open.savedAs, draft) },
     save,
     openSaved,
+    openPublic,
     close,
   };
 }

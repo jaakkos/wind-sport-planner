@@ -1,6 +1,7 @@
 import type { PlanFailure } from "./planErrors";
 import type { PlanOutcome, PlanRequest } from "./planPipeline";
-import type { SavedRoute } from "./savedRoutes";
+import type { RouteBlob } from "./routeBlob";
+import type { OwnRoute, PublicRouteSummary, SavedRoute } from "./savedRoutes";
 import type { WorkerReply } from "./workerProtocol";
 
 /** Main-thread side of the planner: route searches, place lookup and routes saved in the account. */
@@ -78,8 +79,13 @@ export async function findPlace(
   throw new Error(`No place in Norway found for “${query}”.`);
 }
 
-async function requestRoutes(path: string, action: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(`/api/routes${path}`, init);
+async function requestRoutes(
+  path: string,
+  action: string,
+  init?: RequestInit,
+  base = "/api/routes",
+): Promise<Response> {
+  const res = await fetch(`${base}${path}`, init);
   if (res.ok) return res;
   if (res.status === 401) throw new Error(`Could not ${action}: sign in again.`);
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
@@ -88,9 +94,9 @@ async function requestRoutes(path: string, action: string, init?: RequestInit): 
 }
 
 /** Routes saved in the signed-in account, newest first. */
-export async function fetchAccountRoutes(): Promise<SavedRoute[]> {
+export async function fetchAccountRoutes(): Promise<OwnRoute[]> {
   const res = await requestRoutes("", "load your saved routes");
-  return ((await res.json()) as { routes: SavedRoute[] }).routes;
+  return ((await res.json()) as { routes: OwnRoute[] }).routes;
 }
 
 /** Save routes in the account. Sending one that is already there changes nothing. */
@@ -109,6 +115,34 @@ export async function updateAccountRoute(route: SavedRoute): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(route),
   });
+}
+
+/** Let everyone see a saved route, or only its owner again. */
+export async function setAccountRoutePublic(id: string, isPublic: boolean): Promise<void> {
+  await requestRoutes(
+    `/${encodeURIComponent(id)}`,
+    isPublic ? "make the route public" : "make the route private",
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPublic }),
+    },
+  );
+}
+
+const PUBLIC_ROUTES = "/api/public-routes";
+
+/** Other people's public routes, newest first. Works without signing in. */
+export async function fetchPublicRoutes(): Promise<PublicRouteSummary[]> {
+  const res = await requestRoutes("", "load public routes", undefined, PUBLIC_ROUTES);
+  return ((await res.json()) as { routes: PublicRouteSummary[] }).routes;
+}
+
+/** Points, settings and line of a public route. */
+export async function fetchPublicRoute(publicId: string): Promise<RouteBlob> {
+  const path = `/${encodeURIComponent(publicId)}`;
+  const res = await requestRoutes(path, "open the route", undefined, PUBLIC_ROUTES);
+  return ((await res.json()) as { route: RouteBlob }).route;
 }
 
 export async function deleteAccountRoute(id: string): Promise<void> {

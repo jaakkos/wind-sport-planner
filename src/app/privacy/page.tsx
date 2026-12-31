@@ -92,7 +92,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Saved routes:</strong> the name, points, settings and line of each route you save
-                while signed in. Only you can see them. Routes you saved in the browser move to your
+                while signed in. Only you can see them, unless you make a route public. Anyone can then see
+                and copy it, without your name, and copies stay if you make it private again. Routes you saved in the browser move to your
                 account when you sign in.
               </li>
               <li>

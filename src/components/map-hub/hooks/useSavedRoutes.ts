@@ -7,6 +7,7 @@ import {
   addAccountRoutes,
   deleteAccountRoute,
   fetchAccountRoutes,
+  setAccountRoutePublic,
   updateAccountRoute,
 } from "@/lib/routePlanner/client";
 import {
@@ -17,6 +18,7 @@ import {
   updateSavedRoute,
   withIdentity,
   type NewSavedRoute,
+  type OwnRoute,
   type SavedRoute,
 } from "@/lib/routePlanner/savedRoutes";
 
@@ -30,7 +32,7 @@ export function useSavedRoutes() {
   const { data: session, status } = useSession();
   const userId = session?.user?.id ?? null;
   const [local, setLocal] = useState<SavedRoute[]>(() => listSavedRoutes());
-  const [account, setAccount] = useState<SavedRoute[]>([]);
+  const [account, setAccount] = useState<OwnRoute[]>([]);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Counts changes made here, so a list requested before one does not undo it. */
@@ -52,7 +54,7 @@ export function useSavedRoutes() {
           problem = messageOf(err);
         }
       }
-      let routes: SavedRoute[] | null = null;
+      let routes: OwnRoute[] | null = null;
       try {
         routes = await fetchAccountRoutes();
       } catch (err) {
@@ -76,7 +78,7 @@ export function useSavedRoutes() {
   }, [userId]);
 
   /** Browser routes stay listed until the account has them. */
-  const routes = useMemo(() => {
+  const routes = useMemo((): OwnRoute[] => {
     if (!userId) return local;
     if (loadedFor !== userId) return [];
     const inAccount = new Set(account.map((r) => r.id));
@@ -93,7 +95,7 @@ export function useSavedRoutes() {
       }
       await addAccountRoutes([route]);
       changesRef.current += 1;
-      setAccount((prev) => [route, ...prev]);
+      setAccount((prev) => [{ ...route, isPublic: false }, ...prev]);
       return { route, place: "your account" };
     },
     [userId],
@@ -109,11 +111,25 @@ export function useSavedRoutes() {
       if (!userId) throw new Error("This route was deleted. Save it as a new one.");
       await updateAccountRoute(route);
       changesRef.current += 1;
-      setAccount((prev) => [route, ...prev.filter((r) => r.id !== id)]);
+      setAccount((prev) => {
+        const isPublic = prev.some((r) => r.id === id && r.isPublic);
+        return [{ ...route, isPublic }, ...prev.filter((r) => r.id !== id)];
+      });
       return { route, place: "your account" };
     },
     [userId, local],
   );
+
+  const setPublic = useCallback(async (id: string, isPublic: boolean) => {
+    setError(null);
+    try {
+      await setAccountRoutePublic(id, isPublic);
+      changesRef.current += 1;
+      setAccount((prev) => prev.map((r) => (r.id === id ? { ...r, isPublic } : r)));
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }, []);
 
   const remove = useCallback(
     async (id: string) => {
@@ -138,6 +154,7 @@ export function useSavedRoutes() {
     error,
     add,
     update,
+    setPublic,
     remove,
   };
 }
