@@ -19,7 +19,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'96ac76fd2953db04ae80f3908e9bc6c8800b0f38cd9e08e23bdb38c7a7692f1c'>;
+  StorageHashBase<'23b31bd4d5cf9305aa87ebaad3ffccb635d12043f35e176c27a2e9ea6fbdc710'>;
 export type ExecutionHash =
   ExecutionHashBase<'722b295dab73bb5db12e75ce71bfde8b31b0217b58904c94d496eb9f9764cb1e'>;
 export type ProfileHash =
@@ -442,6 +442,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'practiceArea' | 'user';
   };
   export type public_User = {
+    basemap: FieldOutputTypes['public']['User']['basemap'];
     email: FieldOutputTypes['public']['User']['email'];
     emailVerified: FieldOutputTypes['public']['User']['emailVerified'];
     id: FieldOutputTypes['public']['User']['id'];
@@ -933,6 +934,12 @@ type ContractBase = Omit<
             };
             readonly User: {
               columns: {
+                readonly basemap: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly email: {
                   readonly dataType: 'citext/citext';
                   readonly codecId: 'pg/citext@1';
@@ -1455,6 +1462,10 @@ type ContractBase = Omit<
           };
           readonly User: {
             readonly fields: {
+              readonly basemap: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly email: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/citext@1' };
@@ -1545,6 +1556,7 @@ type ContractBase = Omit<
               readonly table: 'User';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly basemap: { readonly column: 'basemap' };
                 readonly email: { readonly column: 'email' };
                 readonly emailVerified: { readonly column: 'emailVerified' };
                 readonly id: { readonly column: 'id' };

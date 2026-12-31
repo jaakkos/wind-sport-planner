@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { BASEMAP_STORAGE } from "@/components/map-hub/constants";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
+import { BASEMAP_STORAGE, BASEMAP_UNSAVED_STORAGE } from "@/components/map-hub/constants";
+import { basemapLabel, isBasemapId } from "@/lib/map/basemapChoice";
+import { fetchAccountBasemap, saveAccountBasemap } from "@/lib/map/client";
 import {
   findNationalBasemap,
   NATIONAL_BASEMAPS,
   type NationalBasemap,
-  type NationalBasemapId,
 } from "@/lib/map/nationalBasemaps";
 import {
   buildRasterBasemapStyle,
@@ -14,18 +16,21 @@ import {
   type BasemapId,
 } from "@/lib/map/styles";
 
-const BASEMAP_LABELS: Record<Exclude<BasemapId, NationalBasemapId>, string> = {
-  hybrid: "Hybrid",
-  osm: "OSM",
-  topo: "Topo",
-  satellite: "Satellite",
-  maptiler_outdoor: "MapTiler Outdoor",
-};
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
-function basemapLabel(id: string): string | undefined {
-  return Object.hasOwn(BASEMAP_LABELS, id)
-    ? BASEMAP_LABELS[id as keyof typeof BASEMAP_LABELS]
-    : findNationalBasemap(id)?.label;
+function writeStorage(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* ignore */
+  }
 }
 
 /**
@@ -37,7 +42,8 @@ function basemapLabel(id: string): string | undefined {
  * we fall back to the hybrid raster style.
  *
  * The chosen basemap is kept in localStorage; the first render uses the
- * SSR-safe default and the stored choice is applied in an effect.
+ * SSR-safe default and the stored choice is applied in an effect. When signed
+ * in it is also kept in the account, whose choice wins over the browser's.
  */
 export function useBasemap(hasFinlandMaps: boolean): {
   basemap: BasemapId;
@@ -52,24 +58,77 @@ export function useBasemap(hasFinlandMaps: boolean): {
   const [basemap, setBasemap] = useState<BasemapId>("hybrid");
   const [reliefOpacity, setReliefOpacity] = useState(0.42);
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(BASEMAP_STORAGE);
-      const missingKey = raw && findNationalBasemap(raw)?.needsServerKey && !hasFinlandMaps;
-      if (raw && basemapLabel(raw) && !missingKey) setBasemap(raw as BasemapId);
-    } catch {
-      /* ignore */
-    }
-  }, [hasFinlandMaps]);
+  const { data: session } = useSession();
+  const userId = session?.user?.id ?? null;
+  /** Choice made since the page loaded; the account's must not replace it. */
+  const pickedRef = useRef<BasemapId | null>(null);
+  const savesRef = useRef<Promise<void>>(Promise.resolve());
 
-  const chooseBasemap = useCallback((id: BasemapId) => {
-    setBasemap(id);
-    try {
-      localStorage.setItem(BASEMAP_STORAGE, id);
-    } catch {
-      /* ignore */
-    }
+  const show = useCallback(
+    (id: BasemapId) => {
+      if (hasFinlandMaps || !findNationalBasemap(id)?.needsServerKey) setBasemap(id);
+    },
+    [hasFinlandMaps],
+  );
+
+  /** Saves in the order of the choices. One that fails is sent again on the next visit. */
+  const saveToAccount = useCallback((user: string, id: BasemapId) => {
+    writeStorage(BASEMAP_UNSAVED_STORAGE, user);
+    savesRef.current = savesRef.current.then(async () => {
+      try {
+        await saveAccountBasemap(id);
+      } catch {
+        return;
+      }
+      if (readStorage(BASEMAP_STORAGE) === id) writeStorage(BASEMAP_UNSAVED_STORAGE, null);
+    });
   }, []);
+
+  useEffect(() => {
+    const stored = readStorage(BASEMAP_STORAGE);
+    if (isBasemapId(stored)) show(stored);
+  }, [show]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const stored = readStorage(BASEMAP_STORAGE);
+    const unsaved = readStorage(BASEMAP_UNSAVED_STORAGE) === userId && isBasemapId(stored);
+    const newer = pickedRef.current ?? (unsaved ? stored : null);
+    if (newer) {
+      saveToAccount(userId, newer);
+      return;
+    }
+    let stale = false;
+    const load = async () => {
+      let saved: BasemapId | null;
+      try {
+        saved = await fetchAccountBasemap();
+      } catch {
+        return; // The browser's choice stays.
+      }
+      if (stale || pickedRef.current) return;
+      if (saved) {
+        show(saved);
+        writeStorage(BASEMAP_STORAGE, saved);
+      } else if (isBasemapId(stored)) {
+        saveToAccount(userId, stored);
+      }
+    };
+    void load();
+    return () => {
+      stale = true;
+    };
+  }, [userId, show, saveToAccount]);
+
+  const chooseBasemap = useCallback(
+    (id: BasemapId) => {
+      pickedRef.current = id;
+      setBasemap(id);
+      writeStorage(BASEMAP_STORAGE, id);
+      if (userId) saveToAccount(userId, id);
+    },
+    [userId, saveToAccount],
+  );
 
   const mapStyle = useMemo(() => {
     if (basemap === "maptiler_outdoor") {
@@ -80,7 +139,7 @@ export function useBasemap(hasFinlandMaps: boolean): {
     return buildRasterBasemapStyle(basemap, reliefOpacity);
   }, [basemap, reliefOpacity]);
 
-  const summary = basemapLabel(basemap) ?? basemap;
+  const summary = basemapLabel(basemap);
 
   const nationalBasemaps = useMemo(
     () => NATIONAL_BASEMAPS.filter((b) => hasFinlandMaps || !b.needsServerKey),
